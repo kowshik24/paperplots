@@ -13,8 +13,11 @@ What it gives Claude:
   hand over the PDF, a LaTeX snippet and a draft caption.
 - **A library** (`paperplots.py`): venue-sized figures (NeurIPS, ICML, ICLR,
   CVPR, ACL, AAAI, IEEE, ACM, arXiv, Nature, Science, PNAS), the paper's
-  font, three font sizes, the proposed method emphasised, seed bands,
-  benchmark bars, Pareto fronts, annotated heatmaps, booktabs tables.
+  font, three font sizes, the proposed method emphasised. Helpers for
+  benchmark bars, win/tie/loss bars, ranking/forest dot plots with CIs,
+  seed bands, isoFLOP colours, Pareto fronts, per-task gain bars, dumbbells,
+  reliability diagrams, rainclouds, significance brackets, bootstrap CIs,
+  annotated heatmaps and booktabs tables. Nine gallery figures show them.
 - **Automatic checks** on every `pp.save`: overlapping text, text below the
   venue's minimum size at print, a saved PDF wider or narrower than designed
   (which LaTeX would rescale), labels or legends sitting on data, fonts that
