@@ -204,3 +204,161 @@ another venue change `pp.set_style(...)` and `pp.figsize(...)` only.
 | Heat-coloured | `heat_table` | `cell_cmap="Blues"`: shade by rank within each column (light half only, text stays readable) |
 | Sparklines / mini bars | `sparkline_table` | `pp.sparkline` writes a tiny PDF per row; mini bars are `\rule` |
 | Ablation | `ablation` | `pp.ablation_table`: a ✓ column per component, then scores |
+
+## 17. Time and order — `s17_time_order.py`
+| Chart | Recipe | When / rule |
+|---|---|---|
+| Gantt | `gantt` | tasks over time; one row per task, colour by phase, today line if relevant |
+| Calendar heatmap | `calendar_heatmap` | daily values over a year; weeks as columns, months on top, sequential map |
+| Streamgraph | `streamgraph` | many shares drifting over time; labels at the right end; for exact values use stacked area |
+| Horizon chart | `horizon` | many series in little height; fold into 3 bands, blue above / orange below the baseline, say so in the caption |
+| Bump chart | `bump` | rank over time; rank 1 on top, label both ends, highlight one line |
+| Spaghetti plot | `spaghetti` | every run as a thin grey line + bold median; call out the outlier run |
+| Swimmer plot | `swimmer` | one bar per subject over time, events as markers, ongoing as arrows |
+| Event study | `event_study` | effect by period around an event with CI; reference period fixed at 0; pre-trends ≈ 0 |
+| Hovmöller diagram | `hovmoller` | time vs place, diverging map; time runs down |
+
+## 18. More bars, parts and links — `s18_bars_parts.py`
+| Chart | Recipe | When / rule |
+|---|---|---|
+| Pareto chart (quality) | `pareto_chart` | error causes sorted largest first + cumulative % line and an 80 % mark; not a Pareto front (`pareto`) |
+| Waterfall | `waterfall` | how gains add up (ablations); totals as level marks, not bars on a cut axis; signed deltas printed |
+| Bullet graph | `bullet` | value vs target over poor/fair/good bands; target as a tick |
+| Interval chart | `interval_chart` | floating min–max bars + median tick (prompt or seed spread) |
+| Population pyramid | `pyramid` | two groups' distributions back to back; absolute tick labels on both sides |
+| Diverging Likert | `likert` | human ratings; neutral split across zero, sorted by agreement, n in the label |
+| Icicle | `icicle` | hierarchy as stacked rectangles; easier to read than a sunburst |
+| Arc diagram | `arc_diagram` | links between items in a sequence (attention, coreference); width = weight |
+
+## 19. Many dimensions — `s19_multivariate.py`
+| Chart | Recipe | When / rule |
+|---|---|---|
+| Scree plot | `scree` | variance per component + cumulative line; say how many components are kept |
+| Biplot | `biplot` | PCA scores + loading arrows; axis labels carry % variance |
+| Loadings plot | `loadings` | feature weights per component as an annotated diverging heatmap |
+| Corner plot | `corner` | MCMC posteriors: marginals with median and 68 % interval, 39 / 86 % contours |
+
+## 20. Statistics and model checks — `s20_model_checks.py`
+| Chart | Recipe | When / rule |
+|---|---|---|
+| Regression diagnostics | `regression_diagnostics` | residual vs fitted with a smoother, leverage with Cook's contours, Cook's distance stems |
+| Interaction plot | `interaction` | one line per level of factor B over factor A; crossing lines = interaction |
+| Partial dependence + ICE | `pdp_ice` | thin per-example lines + bold mean; rug of real feature values |
+| SHAP beeswarm | `shap_beeswarm` | features sorted by mean abs SHAP, colour = feature value |
+| SHAP waterfall | `shap_waterfall` | one prediction: base value to output, signed contributions printed |
+| SHAP dependence | `shap_dependence` | feature value vs its SHAP, colour = the interacting feature |
+| Cumulative gains | `lift_gain` | ranking quality; perfect and random references |
+| DET curve | `det_curve` | miss vs false alarm on probit axes; mark the EER |
+| Decision curve | `decision_curve` | clinical net benefit vs threshold, with treat-all and treat-none |
+| Silhouette | `silhouette` | per-cluster sorted coefficients + mean line |
+| Elbow | `elbow` | within-cluster SS vs k; mark the chosen k, y from 0 |
+| MCMC trace + ACF | `trace_acf` | chains overlaid (should mix), autocorrelation with the 95 % noise band |
+| Funnel plot | `funnel_plot` | meta-analysis bias: effect vs SE (inverted y), pseudo-95 % cone |
+
+## 21. Signals and dynamics — `s21_signals.py`
+| Chart | Recipe | When / rule |
+|---|---|---|
+| Power spectrum | `periodogram` | Welch PSD on log y, peaks named |
+| Wavelet scalogram | `scalogram` | Morlet CWT, log frequency axis, rasterized |
+| Recurrence plot | `recurrence` | regime changes show as texture changes; mark known switches |
+| Phase portrait | `stream_plot` | streamlines + one integrated trajectory; fixed points filled (stable) / open (saddle) |
+| Bifurcation diagram | `bifurcation` | long-run states vs parameter; tiny points, rasterized |
+| Poincaré section | `poincare` | sample once per forcing period; strange attractors show fractal folds |
+| Bode plot | `bode` | magnitude (dB) over phase, shared log frequency axis |
+| Nyquist plot | `nyquist` | equal aspect, −1 marked, direction arrows, dashed negative frequencies |
+
+## 22. Biology and medicine — `s22_bio_med.py`
+| Chart | Recipe | When / rule |
+|---|---|---|
+| OncoPrint | `oncoprint` | genes × samples, memo-sorted; copy number full cell, mutations thin bar; % altered per gene |
+| Sequence logo | `sequence_logo` | letter height = probability × information (bits), largest on top |
+| Genome tracks | `genome_tracks` | browser-style lanes on one coordinate axis; track names left, scale in each lane |
+| Mutation lollipop | `mutation_lollipop` | hits along the protein over its domains; label hotspots only |
+| Hi-C map | `hic_map` | log colour scale, domain boundaries outlined |
+| Ideogram | `ideogram` | real chromosome lengths (GRCh38 here) with centromere gaps; do not draw fake bands |
+| Ramachandran | `ramachandran` | φ/ψ in degrees, equal aspect, favoured regions shaded |
+| Oncology waterfall | `onco_waterfall` | best response per patient, sorted, +20 % / −30 % lines, colour by RECIST class |
+| Medical image slice | `medical_slice` | grey map, scale bar, orientation letters, ROI outline; no axes |
+
+## 23. Physics, earth and space — `s23_physical.py`
+| Chart | Recipe | When / rule |
+|---|---|---|
+| Hertzsprung–Russell | `hr_diagram` | log T reversed (hot left), log L, colour by temperature |
+| Taylor diagram | `taylor_diagram` | correlation (angle) + normalised std (radius) + centred RMS contours in one view |
+
+## 24. Systems and performance — `s24_systems.py`
+| Chart | Recipe | When / rule |
+|---|---|---|
+| Roofline | `roofline` | log–log, roof from real peak FLOP/s and bandwidth, ridge marked, kernels as points |
+| Flame graph | `flame_graph` | width = share of samples, callees above callers; label only frames that fit |
+| Throughput vs batch | `throughput_batch` | throughput and latency side by side on log₂ batch; OOM marked |
+| Memory timeline | `memory_timeline` | stacked memory by kind over one step, capacity line, peak labelled |
+
+## 25. Plots unique to ML papers — `s25_ml_phenomena.py`
+| Chart | Recipe | When / rule |
+|---|---|---|
+| Double descent | `double_descent` | test and train error vs size (log x), interpolation threshold marked |
+| Grokking | `grokking_curve` | train vs validation accuracy on log steps; show the delay |
+| Emergence | `emergence` | score vs compute with the random-chance line; say the metric (sharp metrics make sharp jumps) |
+| Needle-in-a-haystack | `needle_haystack` | depth × context length heatmap, perceptual map, 0–100 fixed |
+| Long-context perplexity | `ppl_context` | perplexity vs position (log x), training length marked |
+| Token surprisal strip | `token_strip` | bits per token, tokens as labels, the error token highlighted |
+| Reward vs KL | `reward_kl` | RLHF frontier: gold reward vs KL nats; best-of-n uses the analytic KL |
+| Reward over-optimisation | `reward_curve` | proxy keeps rising, gold peaks; bands over seeds, early-stop line |
+| LR range test | `lr_finder` | raw loss light, smoothed dark, steepest point marked |
+| Loss + grad norm | `grad_norm` | stacked panels on one step axis, grad norm on log y, clip line, spikes aligned |
+| Eigen spectrum | `eigen_spectrum` | eigenvalue histogram vs Marchenko–Pastur; outliers = learned structure |
+| Mode connectivity | `mode_connectivity` | loss along linear vs curved path between two minima; barrier height printed |
+| Dataset cartography | `data_map` | confidence vs variability per example, colour = correctness, regions named |
+| Annotator agreement | `agreement_matrix` | lower triangle of pairwise kappa, values printed |
+| Compute over years | `compute_years` | log FLOPs vs date with fitted doubling time; cite the source of real points |
+| Benchmark saturation | `benchmark_saturation` | best score relative to human over years, one line per benchmark |
+| SAE feature card | `sae_dashboard` | activation histogram, top contexts (KWIC, token shaded by activation), logit effects |
+| Superposition toy model | `superposition` | feature directions in 2-D per sparsity level, colour = importance |
+
+## Other names → existing recipe
+| Name in papers / datasets | Use |
+|---|---|
+| Surface plot | `loss_surface_3d` (prefer `contour`) |
+| Vector plot | `quiver` |
+| Scatter-line | `line_plot` with markers |
+| Trend line | `regression` |
+| Residual graph | `regression_diagnostics` |
+| Star plot | `radar` (one item) |
+| Wind rose / Nightingale rose / circular line | `polar` |
+| Elo leaderboard with CI | `win_rate_elo` |
+| Tail latency CDF | `ecdf` (log x, mark p99) |
+| Re-orderable matrix | `clustered_heatmap` |
+| Mosaic / spine plot | `marimekko` |
+| Parallel sets | `alluvial` |
+| Weight histograms over training | `ridgeline` |
+| Coefficient plot | `forest` |
+| Phylogenetic tree / cladogram | `dendrogram` |
+| Natural image, 3D object, mask | section 10 recipes |
+| Win-tie-loss bar | `pp.win_tie_loss` |
+| Activation atlas | `feature_viz` |
+| Funnel chart (stage drop-off) | `horizontal_bar` sorted by stage with % retained |
+
+## Out of scope (drawings, not data plots)
+Flow chart, block diagram, neural-network drawing, algorithm box (use
+`algorithm2e`), grammar / parse rules, UML, sequence, state and ER diagrams,
+Hasse and commutative diagrams, Feynman diagrams (TikZ-Feynman), causal DAGs,
+word tree, phrase net, screenshots, sketches, nomograms.
+
+## Avoid (and what to use instead)
+A reviewer must read a figure in five seconds; a rare chart earns its place
+only if it passes that test.
+
+| Avoid | Why | Use instead |
+|---|---|---|
+| Word cloud | size ≠ frequency for long words; no values | sorted `horizontal_bar` of top terms |
+| Chernoff faces, glyph plots | features are not comparable | `parallel_coords` or a heatmap |
+| Andrews curves, RadViz, star coordinates | shape depends on axis order | `parallel_coords`, `biplot` |
+| Tally, stem-and-leaf, pictogram, dot array | slow to read, hard to compare | `histogram`, `waffle` |
+| Belt / sector graph, proportional area | area is judged badly | `stacked_100`, bars |
+| Circular / radial bar | length warps with radius | `horizontal_bar` |
+| Circle packing, Voronoi treemap | wasted space, area judged badly | `treemap`, `icicle` |
+| Hive graph, hierarchical edge bundling | needs a legend lesson | `chord` (≤ 6 groups) or `network` |
+| Text chart | not data | a table |
+| Flow map, cartogram, street map | need geopandas and real shapes | `choropleth` tile grid, or geopandas |
+| Smith chart, stereonet, Piper, Circos | need field libraries (scikit-rf, mplstereonet, pycirclize) | those libraries, styled with `pp.set_style` |

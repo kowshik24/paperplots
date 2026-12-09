@@ -24,7 +24,7 @@ What it gives Claude:
   laws; layouts for ratio panels, broken axes, zoom insets, marginal plots
   and beeswarms; heat-coloured, ablation and sparkline tables. Nine gallery
   figures show them.
-- **A chart catalog**: ~125 chart and table types in 16 sections, each a
+- **A chart catalog**: ~200 chart and table types in 25 sections, each a
   tested recipe (`recipes/`) with a contact sheet per section
   (`gallery/catalog/`) and the rule that makes it good
   (`references/catalog.md`). Method diagrams are deliberately left out.

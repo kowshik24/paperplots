@@ -12,7 +12,7 @@ code, and looked at.
 ## Files in this skill
 - `paperplots.py`: the library (style, helpers, `check`). Single file, vendored into the user's project.
 - `examples/gallery.py` + `gallery/*.png`: nine polished, full-size worked examples.
-- `recipes/sNN_*.py` + `gallery/catalog/sNN_*.png`: a tested recipe for ~125 chart and table types in 16 sections (bars, distributions, lines, scaling, scatter, matrices, embeddings, evaluation, interpretability, qualitative, sets, flows, parts, field-specific, layouts, tables). Look at the section's contact sheet, copy the function.
+- `recipes/sNN_*.py` + `gallery/catalog/sNN_*.png`: a tested recipe for ~200 chart and table types in 25 sections (bars, distributions, lines, scaling, scatter, matrices, embeddings, evaluation, interpretability, qualitative, sets, flows, parts, field-specific, layouts, tables, time and order, more bars and parts, many dimensions, model checks, signals, biology and medicine, physics, systems, ML-specific). `catalog.md` also maps other chart names to recipes and lists charts to avoid. Look at the section's contact sheet, copy the function.
 - `references/`: read on demand.
   - `archetypes.md`: claim → figure type → helper. **Read before choosing a chart.**
   - `catalog.md`: every chart type → its recipe and the rule that makes it good.
