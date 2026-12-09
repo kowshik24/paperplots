@@ -226,9 +226,7 @@ def fig_preference_ranking():
     pp.win_tie_loss(a, ["vs. Model A", "vs. Model B", "vs. Model C", "vs. Model D"],
                     win=[62, 55, 48, 41], tie=[21, 24, 27, 25], loss=[17, 21, 25, 34])
     a.set_xlabel("Share of human judgements (%)")
-    a.set_title("Ours wins every head-to-head", pad=14)
-    a.legend(ncol=3, loc="lower left", bbox_to_anchor=(0, 1.0), borderaxespad=0.1,
-             handlelength=1.0)
+    a.set_title("Ours wins every head-to-head")
 
     names = ["Ours", "Model A", "Model B", "Model C", "Model D", "Model E",
              "Model F", "Model G"]
@@ -237,7 +235,7 @@ def fig_preference_ranking():
     pp.dot_ci(b, names, score, score - half, score + half, focal="Ours")
     b.set_xlabel("Arena score (95% CI)")
     b.set_title("Ours ranks first, clear of the next model")
-    pp.panel_letter(a, "a", dx=-0.36, dy=1.04)
+    pp.panel_letter(a, "a", dx=-0.3, dy=1.04)
     pp.panel_letter(b, "b", dx=-0.3, dy=1.04)
     return fig, 6.75
 

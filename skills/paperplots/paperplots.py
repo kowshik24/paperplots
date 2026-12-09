@@ -654,10 +654,13 @@ def pareto_front(x, y, minimize_x: bool = True, maximize_y: bool = True):
 
 def win_tie_loss(ax, opponents: Sequence[str], win, tie, loss,
                  colors=(FOCAL, "#D9D9D9", "#E8A48C"),
-                 labels=("Win", "Tie", "Loss"), min_label: float = 8):
+                 labels=("Win", "Tie", "Loss"), min_label: float = 8,
+                 header: bool = True):
     """Head-to-head results as 100 % stacked horizontal bars, one row per
     opponent, first opponent on top. win/tie/loss in percent. Segments of at
-    least min_label % get their value written inside."""
+    least min_label % get their value written inside.
+    header : write Win / Tie / Loss above the top row instead of needing a
+             legend (bars keep their labels, so ax.legend() still works)."""
     y = np.arange(len(opponents))[::-1]
     left = np.zeros(len(opponents))
     fs = mpl.rcParams["xtick.labelsize"]
@@ -669,8 +672,13 @@ def win_tie_loss(ax, opponents: Sequence[str], win, tie, loss,
             if v >= min_label:
                 ax.text(l + v / 2, yi, f"{v:.0f}%", ha="center", va="center",
                         fontsize=fs, color=_ink(c))
+        if header:
+            ax.annotate(lab, (left[0] + vals[0] / 2, y[0] + 0.31), xytext=(0, 2),
+                        textcoords="offset points", ha="center", va="bottom",
+                        fontsize=mpl.rcParams["legend.fontsize"], color=TEXT)
         left += vals
     _category_axis(ax, y[::-1], list(opponents)[::-1])
+    ax.set_ylim(-0.45, len(opponents) - 0.1)
     ax.set_xlim(0, 100)
     ax.set_xticks([0, 25, 50, 75, 100])
 
@@ -749,8 +757,9 @@ def dumbbell(ax, names: Sequence[str], before, after,
 def reliability_diagram(ax, confidence, correct, n_bins: int = 10,
                         color=FOCAL, show_gap: bool = True) -> float:
     """Calibration plot: accuracy per confidence bin as bars against the
-    y = x diagonal, the gap to it hatched, and ECE in the corner. Square
-    axes. Returns the expected calibration error (fraction, not %)."""
+    y = x diagonal, the gap to it hatched, and ECE in the corner. Readers
+    expect a square plot: give it a square slot or ax.set_aspect("equal").
+    Returns the expected calibration error (fraction, not %)."""
     conf = np.asarray(confidence, dtype=float)
     corr = np.asarray(correct, dtype=float)
     b = np.minimum((conf * n_bins).astype(int), n_bins - 1)
@@ -769,7 +778,6 @@ def reliability_diagram(ax, confidence, correct, n_bins: int = 10,
             label="Perfect calibration")
     ax.set_xlim(0, 1)
     ax.set_ylim(0, 1)
-    ax.set_aspect("equal")
     ax.text(0.04, 0.96, f"ECE = {100 * ece:.1f}%", transform=ax.transAxes,
             ha="left", va="top", fontsize=mpl.rcParams["legend.fontsize"])
     return ece

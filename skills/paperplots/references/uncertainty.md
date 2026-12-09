@@ -12,14 +12,10 @@ that answers before they ask is more convincing.
 | Skewed metrics (latency, reward) | median with IQR or percentile bootstrap | means hide tails |
 | Benchmark accuracy on N items | binomial / bootstrap CI over items | small test sets have wide CIs |
 
-Bootstrap CI over items (no extra dependency):
-
-```python
-def bootstrap_ci(x, n=10_000, alpha=0.05, rng=np.random.default_rng(0)):
-    x = np.asarray(x); idx = rng.integers(0, len(x), (n, len(x)))
-    m = x[idx].mean(1)
-    return np.quantile(m, [alpha / 2, 1 - alpha / 2])
-```
+Bootstrap CI over items: `lo, hi = pp.bootstrap_ci(per_item_scores)`
+(percentile bootstrap, 10,000 resamples, fixed seed so figures are
+reproducible). Pass `stat=np.median` for skewed metrics. Draw the result
+with `pp.dot_ci`.
 
 ## Draw it
 - Curves: shaded band (`alpha` 0.15–0.25, no edge) under a solid mean line.

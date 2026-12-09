@@ -9,6 +9,7 @@
 | Reference lines (human, chance, prior SOTA) | dark red dashed, or `pp.NEUTRAL` | `pp.reference_line` |
 | Many equal series (no "ours") | Okabe–Ito | `pp.OKABE_ITO` |
 | Two conditions | pastel fills with darker outlines | `pp.PASTEL_PAIR`, `pp.PASTEL_EDGE` |
+| Ordered levels (compute budget, model size) | light → dark of one hue | `pp.sequential(n)`; `lo=0.5` if the colours also colour text |
 
 Fix the mapping once per paper (`figures/common.py`) and reuse it.
 

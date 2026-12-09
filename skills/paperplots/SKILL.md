@@ -94,6 +94,15 @@ pp.save(fig, "figures/fig_tokens")         # .pdf + .png, then runs pp.check
 | `pareto_front(x, y)` | indices on the frontier |
 | `identity_scatter(ax, x, y, text=)` | y = x checks (calibration, conservation) |
 | `ramp_hist(ax, data, bins, log=True)` | histogram shaded by value |
+| `win_tie_loss(ax, opponents, win, tie, loss)` | head-to-head 100 % bars, Win/Tie/Loss written above the top row |
+| `dot_ci(ax, names, mean, lo, hi, focal=, higher_better=, ref=)` | ranking or forest plot: dot + CI whisker, best on top |
+| `delta_bars(ax, names, delta)` | per-task gain vs baseline, sorted, gains FOCAL / losses grey |
+| `dumbbell(ax, names, before, after, labels=)` | paired change per item, sorted by change |
+| `reliability_diagram(ax, confidence, correct, n_bins=10)` → ECE | calibration bars + diagonal + hatched gap |
+| `raincloud(ax, data, labels, focal=)` | half violin + median/IQR box + all raw points |
+| `sig_bracket(ax, x1, x2, y, "p < 0.01")` | significance bracket; call after setting ylim |
+| `bootstrap_ci(x, n=10_000, stat=np.mean)` → (lo, hi) | percentile bootstrap CI over items |
+| `sequential(n, cmap="Blues")` | n light→dark colours for ordered series |
 | `booktabs_table(rows, cols, mean, std=, higher_better=, highlight_row=, groups=)` | LaTeX table: best bold, 2nd underlined, ties shared, NaN → "--" |
 | `panel_letter(ax, "a")`, `goodness_cue(ax, "lower is better")`, `k_axis(ax, "x")` | panel letters, ↑/↓ cue, 1k/1M/1B ticks |
 | `lighten(c, amt)`, `desaturate(c, amt)` | tints for related variants |
