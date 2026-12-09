@@ -81,3 +81,22 @@ points when n ≤ 10.
   Computer Modern for plain arXiv, Helvetica for journals).
 - The figure is reproducible: one script per figure, reading the raw
   results file, committed next to the paper.
+
+## 11. Lessons borrowed from other traditions
+- **Newsrooms** (BBC, NYT, WSJ via R. Francis, *Elegant scientific
+  graphs*): text in dark grey, not black (`pp.TEXT`); gridlines, if any,
+  ~20 % grey; few hues used the same way in every figure; with few
+  points show the points, not a box; sort categories (and the segments of
+  stacked bars) by size so the change of interest is visible; grey out
+  context, colour the subject; a pretty figure that does not say one
+  thing has failed.
+- **Particle physics** (ROOT): data as black points with √N error bars
+  over filled stacked predictions; a ratio strip underneath sharing x,
+  with a line at 1 and the prediction's uncertainty as a grey band
+  (`pp.ratio_axes`, recipe `ratio_panel`); every fit shows its parameters
+  on the plot; "each plot should contain a message".
+- **Style packages** (SciencePlots, tueplots): size the figure to the
+  venue's width and set fonts once for the whole paper; Paul Tol palettes
+  are colour-blind safe (`set_style(palette="bright"|"vibrant"|"muted"|
+  "high-contrast")`); for greyscale print give every line its own style
+  as well as its own grey (`palette="bw"`, the IEEE habit).

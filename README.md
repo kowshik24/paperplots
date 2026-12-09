@@ -19,7 +19,15 @@ What it gives Claude:
   benchmark bars, win/tie/loss bars, ranking/forest dot plots with CIs,
   seed bands, isoFLOP colours, Pareto fronts, per-task gain bars, dumbbells,
   reliability diagrams, rainclouds, significance brackets, bootstrap CIs,
-  annotated heatmaps and booktabs tables. Nine gallery figures show them.
+  annotated heatmaps and booktabs tables; estimators for ROC/PR, pass@k,
+  Kaplan–Meier, critical-difference ranks, performance profiles and power
+  laws; layouts for ratio panels, broken axes, zoom insets, marginal plots
+  and beeswarms; heat-coloured, ablation and sparkline tables. Nine gallery
+  figures show them.
+- **A chart catalog**: ~125 chart and table types in 16 sections, each a
+  tested recipe (`recipes/`) with a contact sheet per section
+  (`gallery/catalog/`) and the rule that makes it good
+  (`references/catalog.md`). Method diagrams are deliberately left out.
 - **Automatic checks** on every `pp.save`: overlapping text, text below the
   venue's minimum size at print, a saved PDF wider or narrower than designed
   (which LaTeX would rescale), labels or legends sitting on data, fonts that
@@ -72,6 +80,7 @@ skills/paperplots/
   references/            design guidance, read on demand
   scripts/cvd_preview.py colour-blind / greyscale preview
   examples/gallery.py    worked examples -> gallery/*.png
+  recipes/               one tested recipe per chart type -> gallery/catalog/*.png
 tests/                   pytest suite (run by .github/workflows/tests.yml)
 evals/                   end-to-end evals in headless Claude Code sessions
 ```
@@ -80,8 +89,9 @@ evals/                   end-to-end evals in headless Claude Code sessions
 
 ```bash
 pip install -r requirements.txt
-pytest -q                                   # includes: every gallery figure passes pp.check
+pytest -q                                   # every gallery figure and recipe passes pp.check
 python skills/paperplots/examples/gallery.py
+python skills/paperplots/recipes/render.py  # contact sheets (optional: scipy)
 ```
 
 CI runs the tests on the oldest (Python 3.10, matplotlib 3.8) and latest

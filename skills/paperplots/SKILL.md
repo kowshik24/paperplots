@@ -1,6 +1,6 @@
 ---
 name: paperplots
-description: Make publication-quality plots and result tables for research papers (NeurIPS, ICML, ICLR, CVPR, ACL, AAAI, IEEE, ACM, arXiv, Nature, Science, PNAS) with matplotlib, sized to the venue's real column width, in the paper's font, with the proposed method emphasised and honest uncertainty. Use whenever someone wants a figure or chart from experimental results for a paper, thesis, rebuttal or poster: benchmark bar charts vs baselines, win/tie/loss and win-rate charts, model rankings with confidence intervals, forest plots, training/loss curves with seed bands, scaling-law and isoFLOP plots, Pareto/efficiency plots, per-task gain bars, before/after dumbbells, ablation or hyperparameter heatmaps, reliability/calibration diagrams, raincloud/violin distributions with significance brackets, ECDFs, multi-panel figures, LaTeX booktabs tables, or when they ask to fix, restyle or review an existing paper figure. Not for architecture/pipeline diagrams.
+description: Make publication-quality plots and result tables for research papers (NeurIPS, ICML, ICLR, CVPR, ACL, IEEE, arXiv, Nature, Science, PNAS) with matplotlib, sized to the venue's column width, in the paper's font, with the proposed method emphasised and honest uncertainty. Use whenever someone wants a figure from experimental results for a paper, thesis, rebuttal or poster: benchmark bars, win rates, rankings with CIs, training curves with seed bands, scaling laws, Pareto plots, ablation heatmaps, distributions (raincloud, violin, ridgeline, ECDF), ROC/PR, calibration, pass@k, embeddings (t-SNE/UMAP), attention/confusion matrices, saliency maps, qualitative image grids, Sankey/UpSet, survival, volcano, forest and ratio-panel plots, multi-panel layouts, LaTeX booktabs/ablation tables, or to fix or review a paper figure. Not for architecture/pipeline diagrams.
 ---
 
 # paperplots
@@ -11,9 +11,11 @@ code, and looked at.
 
 ## Files in this skill
 - `paperplots.py`: the library (style, helpers, `check`). Single file, vendored into the user's project.
-- `examples/gallery.py` + `gallery/*.png`: worked examples. Look at a PNG, copy its function.
+- `examples/gallery.py` + `gallery/*.png`: nine polished, full-size worked examples.
+- `recipes/sNN_*.py` + `gallery/catalog/sNN_*.png`: a tested recipe for ~125 chart and table types in 16 sections (bars, distributions, lines, scaling, scatter, matrices, embeddings, evaluation, interpretability, qualitative, sets, flows, parts, field-specific, layouts, tables). Look at the section's contact sheet, copy the function.
 - `references/`: read on demand.
   - `archetypes.md`: claim → figure type → helper. **Read before choosing a chart.**
+  - `catalog.md`: every chart type → its recipe and the rule that makes it good.
   - `principles.md`: what makes top figures work (emphasis, consistency, truthful axes).
   - `venues.md`: widths, fonts, sizes per venue; how to measure `\textwidth`.
   - `uncertainty.md`: std vs SEM vs CI, seeds, bootstrap, caption wording.
@@ -31,8 +33,11 @@ code, and looked at.
 
 ### 2. Choose the figure
 Read `references/archetypes.md`, pick the row matching the claim, open the
-referenced gallery PNG to see the target. One claim per figure; split
-competing claims into panels.
+referenced gallery PNG to see the target. If the chart type is not there,
+or the user names one, find it in `references/catalog.md`, open its
+contact sheet `gallery/catalog/<section>.png`, and start from the recipe
+function in `recipes/<section>.py` (placeholder data: replace every
+number). One claim per figure; split competing claims into panels.
 
 ### 3. Set up the project once
 ```bash
@@ -75,6 +80,7 @@ pp.save(fig, "figures/fig_tokens")         # .pdf + .png, then runs pp.check
 ## Hard rules
 - **Never alter, drop, or invent data** to make a figure look better. Missing values stay missing.
 - **Emphasis never lies**: bold marks the best value even when it is not ours; bars start at zero or at a stated reference.
+- **No wasted space**: dots, lines and points zoom to the data (plus room for brackets and labels, nothing more); only bars must include zero. The figure is as short as the data allow.
 - Width from `pp.figsize(venue, ...)`; never rescale in LaTeX. Nothing below the venue's minimum font size.
 - Uncertainty shown and explained whenever there are seeds or samples.
 - Same method → same colour everywhere in the paper.
@@ -84,7 +90,7 @@ pp.save(fig, "figures/fig_tokens")         # .pdf + .png, then runs pp.check
 ## Library reference (`import paperplots as pp`)
 | Function | Use |
 |---|---|
-| `set_style(venue, font=None, sizes=None, usetex=False, grid=False)` | global rcParams: fonts, 3 sizes, open frame, Type 42 |
+| `set_style(venue, font=None, sizes=None, usetex=False, grid=False, palette="okabe")` | global rcParams: fonts, 3 sizes, open frame, Type 42; `palette`: `bright`/`vibrant`/`muted`/`high-contrast` (Paul Tol), `bw` (greyscale print) |
 | `figsize(venue, width="full"\|"half"\|fraction, aspect=0.618)` | `(w, h)` inches |
 | `grouped_bars(ax, groups, series, focal=, sublabels=, annotate=, baseline=, hatch_all=, colors=)` | benchmark bars; focal hatched; best bold |
 | `line_with_band(ax, x, runs, label, color, band="std"\|"sem"\|"minmax", focal=)` | mean over seeds + band; `runs` is (seeds, len(x)) |
@@ -103,11 +109,27 @@ pp.save(fig, "figures/fig_tokens")         # .pdf + .png, then runs pp.check
 | `sig_bracket(ax, x1, x2, y, "p < 0.01")` | significance bracket; call after setting ylim |
 | `bootstrap_ci(x, n=10_000, stat=np.mean)` → (lo, hi) | percentile bootstrap CI over items |
 | `sequential(n, cmap="Blues")` | n light→dark colours for ordered series |
-| `booktabs_table(rows, cols, mean, std=, higher_better=, highlight_row=, groups=)` | LaTeX table: best bold, 2nd underlined, ties shared, NaN → "--" |
+| `booktabs_table(rows, cols, mean, std=, higher_better=, highlight_row=, groups=, cell_cmap=)` | LaTeX table: best bold, 2nd underlined, ties shared, NaN → "--"; `cell_cmap` shades cells by rank |
+| `ablation_table(components, on, cols, scores)` | LaTeX ablation table with a ✓ column per component |
+| `sparkline(values, stem)` → LaTeX | tiny line PDF for a table cell |
+| `beeswarm(ax, data, labels, focal=)` | every point, packed without overlap |
+| `ratio_axes(fig, ratio=3)` → (ax, ax_ratio) | main plot over a ratio/residual strip (HEP style) |
+| `broken_axis(fig, top_ylim, bottom_ylim)` → (top, bottom) | skip an empty y range (lines only, never bars) |
+| `marginal_axes(fig)` → (ax, top, right) | scatter with edge histograms |
+| `zoom_inset(ax, bounds, xlim, ylim)` → inset | magnified detail with source box and connectors (plots or images) |
+| `squarify(sizes, x, y, w, h)` → rects | treemap layout |
+| `roc_curve(y, s)` → fpr, tpr, auc; `pr_curve(y, s)` → rec, prec, ap | ROC / PR with ties handled like scikit-learn |
+| `pass_at_k(n, c, k)` | unbiased pass@k (Chen et al. 2021) |
+| `kaplan_meier(time, event)` → t, S, lo, hi | survival curve with log-log Greenwood CI |
+| `critical_difference(scores)` → avg ranks, CD | Nemenyi critical difference (Demšar 2006) |
+| `performance_profile(costs, taus)` | Dolan–Moré profile; `np.inf` = failed |
+| `power_law_fit(x, y)` → (a, b) | y = a·x^b fitted in log-log |
+| `kde(x, grid)`, `qq_points(x)` | density curve; normal Q-Q coordinates |
 | `panel_letter(ax, "a")`, `goodness_cue(ax, "lower is better")`, `k_axis(ax, "x")` | panel letters, ↑/↓ cue, 1k/1M/1B ticks |
 | `lighten(c, amt)`, `desaturate(c, amt)` | tints for related variants |
 | `save(fig, stem, formats=("pdf","png"))` → list of problems | write files, run checks |
 | `check(fig)` → list of problems | the checks alone |
 
-Palettes: `FOCAL`, `NEUTRAL`, `BENCHMARK`, `OKABE_ITO`, `TOL_BRIGHT`, `PASTEL_PAIR`/`PASTEL_EDGE`.
+Palettes: `FOCAL`, `NEUTRAL`, `BENCHMARK`, `OKABE_ITO`, `TOL_BRIGHT`, `TOL_VIBRANT`, `TOL_MUTED`, `TOL_HIGH_CONTRAST`, `PASTEL_PAIR`/`PASTEL_EDGE`.
+Venues: neurips, iclr, icml, cvpr, acl, aaai, aistats, uai, eccv, ieee, acm, arxiv, nature, science, pnas, slide.
 Style without the library: `plt.style.use("<skill dir>/neurips.mplstyle")`.

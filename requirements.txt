@@ -2,3 +2,4 @@ matplotlib>=3.8
 numpy
 # tests
 pytest
+scipy  # optional: dendrogram recipes

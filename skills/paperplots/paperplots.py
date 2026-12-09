@@ -24,6 +24,8 @@ Design rules baked in
 from __future__ import annotations
 
 import colorsys
+import re
+import warnings
 from pathlib import Path
 from typing import Dict, Iterable, List, Optional, Sequence
 
@@ -55,6 +57,9 @@ VENUES = {
     "aaai": dict(full=7.0, half=3.3, base=9),
     "ieee": dict(full=7.16, half=3.5, base=8),
     "acm": dict(full=7.0, half=3.33, base=8),
+    "aistats": dict(full=6.75, half=3.25, base=9),
+    "uai": dict(full=6.75, half=3.25, base=9),
+    "eccv": dict(full=4.8, half=2.35, base=8),      # Springer LNCS, 12.2 cm
     "arxiv": dict(full=6.5, half=3.2, base=9),
     # journals allow 5-7 pt; 5 pt is the floor, not a target
     "nature": dict(full=7.2, half=3.5, base=7, font="sans", min_pt=5, sizes=(7, 6, 6)),
@@ -81,6 +86,21 @@ OKABE_ITO = ["#0072B2", "#E69F00", "#009E73", "#D55E00",
 # Paul Tol "bright".
 TOL_BRIGHT = ["#4477AA", "#EE6677", "#228833", "#CCBB44",
               "#66CCEE", "#AA3377", "#BBBBBB"]
+# More Paul Tol sets (colour-blind safe), as in SciencePlots.
+TOL_VIBRANT = ["#EE7733", "#0077BB", "#33BBEE", "#EE3377", "#CC3311",
+               "#009988", "#BBBBBB"]
+TOL_MUTED = ["#CC6677", "#332288", "#DDCC77", "#117733", "#88CCEE",
+             "#882255", "#44AA99", "#999933", "#AA4499", "#DDDDDD"]
+TOL_HIGH_CONTRAST = ["#004488", "#DDAA33", "#BB5566"]
+# set_style(palette=...): line colour cycles. "bw" is for greyscale print
+# (IEEE): dark greys, each with its own line style.
+PALETTES = {
+    "okabe": dict(color=OKABE_ITO), "bright": dict(color=TOL_BRIGHT),
+    "vibrant": dict(color=TOL_VIBRANT), "muted": dict(color=TOL_MUTED),
+    "high-contrast": dict(color=TOL_HIGH_CONTRAST),
+    "bw": dict(color=["#000000", "#000000", "#555555", "#555555"],
+               linestyle=["-", "--", ":", "-."]),
+}
 FOCAL = "#4E62D9"       # highlight colour for the proposed method
 NEUTRAL = "#8C8C8C"     # reference lines, de-emphasised text
 TEXT = "#222222"        # near-black text (softer than pure black)
@@ -96,7 +116,8 @@ CM = ["Latin Modern Roman", "LM Roman 10", "CMU Serif", "cmr10",
 
 def set_style(venue: str = "neurips", font: Optional[str] = None,
               sizes: Optional[Sequence[float]] = None,
-              usetex: bool = False, grid: bool = False) -> None:
+              usetex: bool = False, grid: bool = False,
+              palette: str = "okabe") -> None:
     """Apply the paper style globally.
 
     venue : key of VENUES (sets default sizes)
@@ -107,6 +128,7 @@ def set_style(venue: str = "neurips", font: Optional[str] = None,
             7 pt is the smallest size that stays readable in print.
     usetex: render all text with your LaTeX install (slower, exact match).
     grid  : light horizontal grid on the value axis.
+    palette: line colour cycle, a key of PALETTES ("bw" for greyscale print).
     """
     v = VENUES[venue]
     _CURRENT["venue"] = venue
@@ -142,7 +164,7 @@ def set_style(venue: str = "neurips", font: Optional[str] = None,
         "axes.spines.right": False,
         "axes.linewidth": 0.6,
         "axes.edgecolor": "#333333",
-        "axes.prop_cycle": mpl.cycler(color=OKABE_ITO),
+        "axes.prop_cycle": mpl.cycler(**PALETTES[palette]),
         "axes.axisbelow": True,
         "axes.grid": grid,
         "axes.grid.axis": "y",
@@ -298,8 +320,10 @@ def save(fig, stem: str, formats: Iterable[str] = ("pdf", "png"),
     Then run check() and print what it finds (also Type 3 fonts in the PDF).
     Returns the list of problems: empty means ready for the paper.
     """
+    # no timestamps: re-rendering an unchanged figure gives the same bytes
+    meta = {"pdf": {"CreationDate": None}, "svg": {"Date": None}}
     for f in formats:
-        fig.savefig(f"{stem}.{f}")
+        fig.savefig(f"{stem}.{f}", metadata=meta.get(f))
     if not checks:
         return []
     issues = check(fig)
@@ -371,9 +395,12 @@ def check(fig, min_pt: Optional[float] = None) -> List[str]:
     Flags: text overlapping text; text below the venue's minimum size (at
     the size it will print); a saved page wider or narrower than designed
     (LaTeX would rescale every font); annotations or legends sitting on
-    lines, points or bars; fonts silently replaced by a fallback.
+    lines, points or bars; fonts silently replaced by a fallback; characters
+    the font has no glyph for (drawn as empty boxes).
     """
-    fig.draw_without_rendering()
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        fig.draw_without_rendering()
     r = fig.canvas.get_renderer()
     px = fig.dpi / 72                          # pixels per point
     min_pt = min_pt or VENUES[_CURRENT["venue"]].get("min_pt", 6)
@@ -446,6 +473,13 @@ def check(fig, min_pt: Optional[float] = None) -> List[str]:
             seen.add((real[0], got))
             issues.append(f"font {real[0]!r} not found, text uses {got!r}: "
                           "install it or pick another font in set_style")
+
+    # 6. characters the font cannot draw
+    missing = sorted({m.group(1) for w in caught
+                      for m in [re.search(r"Glyph \d+ \((.+?)\) missing", str(w.message))] if m})
+    if missing:
+        issues.append(f"missing glyph(s) {', '.join(missing)}: the font draws an empty "
+                      "box; use words or mathtext ($\\checkmark$ needs usetex) instead")
     return issues
 
 
@@ -845,24 +879,22 @@ def sig_bracket(ax, x1: float, x2: float, y: float, text: str,
 def booktabs_table(rows: Sequence[str], cols: Sequence[str], mean, std=None,
                    higher_better: Sequence[bool] = None, fmt: str = "{:.1f}",
                    highlight_row: Optional[str] = None, caption: str = "",
-                   label: str = "tab:results", groups=None) -> str:
+                   label: str = "tab:results", groups=None,
+                   cell_cmap: Optional[str] = None) -> str:
     """Return a complete LaTeX table string.
 
     Needs in your preamble: \\usepackage{booktabs,xcolor,colortbl}
     groups : optional list of (title, n_cols) for a spanning header row.
     highlight_row : row name to shade (usually "Ours").
     NaN in mean prints as "--". Ties share bold / underline.
+    cell_cmap : e.g. "Blues": shade each cell by its value within its column
+            (darker = better). Needs \\usepackage[table]{xcolor}.
     """
     mean = np.asarray(mean, dtype=float)
     std = None if std is None else np.asarray(std, dtype=float)
     nc = mean.shape[1]
     hb = higher_better if higher_better is not None else [True] * nc
-    rank = np.zeros_like(mean, dtype=int)
-    for j in range(nc):                      # ties share a rank; NaN unranked
-        col = mean[:, j] if hb[j] else -mean[:, j]
-        distinct = np.unique(col[~np.isnan(col)])[::-1]
-        for r, v in enumerate(distinct[:2], start=1):
-            rank[col == v, j] = r
+    rank = _ranks(mean, hb)
     arrows = [r"$\uparrow$" if h else r"$\downarrow$" for h in hb]
     out = [r"\begin{table}[t]", r"\centering", r"\small"]
     if caption:
@@ -893,6 +925,8 @@ def booktabs_table(rows: Sequence[str], cols: Sequence[str], mean, std=None,
                 s = rf"\underline{{{s}}}"
             if std is not None:
                 s += rf"{{\scriptsize\color{{gray}}$\pm${fmt.format(std[i, j])}}}"
+            if cell_cmap:
+                s = _cell_colour(mean[:, j], i, hb[j], cell_cmap) + s
             cells.append(s)
         prefix = r"\rowcolor{blue!6} " if r == highlight_row else ""
         name = rf"\textbf{{{r}}}" if r == highlight_row else r
@@ -901,3 +935,336 @@ def booktabs_table(rows: Sequence[str], cols: Sequence[str], mean, std=None,
         out.append(prefix + name + " & " + " & ".join(cells) + r" \\")
     out += [r"\bottomrule", r"\end{tabular}", r"\end{table}"]
     return "\n".join(out)
+
+
+def _ranks(mean, hb):
+    """1 = best, 2 = second per column; ties share a rank; NaN unranked."""
+    rank = np.zeros_like(mean, dtype=int)
+    for j in range(mean.shape[1]):
+        col = mean[:, j] if hb[j] else -mean[:, j]
+        distinct = np.unique(col[~np.isnan(col)])[::-1]
+        for r, v in enumerate(distinct[:2], start=1):
+            rank[col == v, j] = r
+    return rank
+
+
+def _cell_colour(col, i, higher_better, cmap):
+    lo, hi = np.nanmin(col), np.nanmax(col)
+    t = 0.5 if hi == lo else (col[i] - lo) / (hi - lo)
+    t = t if higher_better else 1 - t
+    rgb = plt.get_cmap(cmap)(0.05 + 0.45 * t)       # light half: text stays dark
+    return rf"\cellcolor[HTML]{{{mcolors.to_hex(rgb)[1:].upper()}}}"
+
+
+def ablation_table(components: Sequence[str], on, cols: Sequence[str], scores,
+                   higher_better: Sequence[bool] = None, fmt: str = "{:.1f}",
+                   caption: str = "", label: str = "tab:ablation") -> str:
+    """LaTeX ablation table: one check-mark column per component, then the
+    scores; best per score column bold, second underlined.
+
+    on : (rows, len(components)) truthy = component used in that row.
+    Needs \\usepackage{booktabs,amssymb}.
+    """
+    on = np.asarray(on, dtype=bool)
+    scores = np.asarray(scores, dtype=float)
+    hb = higher_better if higher_better is not None else [True] * len(cols)
+    rank = _ranks(scores, hb)
+    arrows = [r"$\uparrow$" if h else r"$\downarrow$" for h in hb]
+    out = [r"\begin{table}[t]", r"\centering", r"\small"]
+    if caption:
+        out.append(rf"\caption{{{caption}}}\label{{{label}}}")
+    out += [r"\begin{tabular}{" + "c" * len(components) + "|" + "c" * len(cols) + "}",
+            r"\toprule",
+            " & ".join(list(components) + [f"{c} {a}" for c, a in zip(cols, arrows)]) + r" \\",
+            r"\midrule"]
+    for i in range(len(on)):
+        marks = [r"$\checkmark$" if m else "" for m in on[i]]
+        vals = []
+        for j in range(len(cols)):
+            v = fmt.format(scores[i, j])
+            vals.append(rf"\textbf{{{v}}}" if rank[i, j] == 1 else
+                        rf"\underline{{{v}}}" if rank[i, j] == 2 else v)
+        out.append(" & ".join(marks + vals) + r" \\")
+    out += [r"\bottomrule", r"\end{tabular}", r"\end{table}"]
+    return "\n".join(out)
+
+
+def sparkline(values, stem, width: float = 0.55, height: float = 0.14,
+              color=TEXT, mark: str = "last") -> str:
+    """Save a tiny line (no axes) as <stem>.pdf for a table cell and return
+    the LaTeX to include it at text height. mark: "last", "max" or "none"."""
+    y = np.asarray(values, dtype=float)
+    fig = plt.figure(figsize=(width, height), layout="none")
+    ax = fig.add_axes([0.03, 0.12, 0.94, 0.76])
+    ax.plot(y, color=color, lw=0.6)
+    if mark != "none":
+        i = len(y) - 1 if mark == "last" else int(np.nanargmax(y))
+        ax.plot(i, y[i], "o", ms=1.3, color=FOCAL)
+    ax.axis("off")
+    ax.margins(0.04, 0.15)
+    fig.savefig(f"{stem}.pdf", bbox_inches=None, pad_inches=0,
+                metadata={"CreationDate": None})
+    plt.close(fig)
+    return rf"\includegraphics[height=1.6ex]{{{Path(stem).name}.pdf}}"
+
+
+# --------------------------------------------------------------------------
+# Estimators: the numbers behind ROC/PR, pass@k, survival, rank and scaling
+# plots. Pure numpy; scipy not needed.
+# --------------------------------------------------------------------------
+def roc_curve(y, score):
+    """(fpr, tpr, auc) for binary labels y (1 = positive). Ties in score are
+    one step (count half), as in scikit-learn."""
+    y, score = np.asarray(y, bool), np.asarray(score, float)
+    order = np.argsort(-score, kind="mergesort")
+    y, score = y[order], score[order]
+    last = np.r_[np.flatnonzero(np.diff(score)), len(y) - 1]   # end of each tie run
+    tp = np.cumsum(y)[last]
+    fp = (last + 1) - tp
+    tpr = np.r_[0, tp / max(y.sum(), 1)]
+    fpr = np.r_[0, fp / max((~y).sum(), 1)]
+    return fpr, tpr, float(np.sum(np.diff(fpr) * (tpr[1:] + tpr[:-1]) / 2))
+
+
+def pr_curve(y, score):
+    """(recall, precision, average_precision); AP = sum of precision x
+    recall step, as in scikit-learn (no interpolation)."""
+    y, score = np.asarray(y, bool), np.asarray(score, float)
+    order = np.argsort(-score, kind="mergesort")
+    y, score = y[order], score[order]
+    last = np.r_[np.flatnonzero(np.diff(score)), len(y) - 1]
+    tp = np.cumsum(y)[last]
+    prec = tp / (last + 1)
+    rec = tp / max(y.sum(), 1)
+    ap = float(np.sum(np.diff(np.r_[0, rec]) * prec))
+    return np.r_[0, rec], np.r_[1, prec], ap
+
+
+def pass_at_k(n: int, c: int, k):
+    """Unbiased pass@k (Chen et al. 2021): chance that at least one of k
+    samples drawn from n generations (c correct) is correct. k may be an array."""
+    k = np.asarray(k)
+    out = np.array([1.0 if n - c < kk else
+                    1 - np.prod(1 - kk / np.arange(n - c + 1, n + 1))
+                    for kk in np.atleast_1d(k)])
+    return out if k.ndim else float(out[0])
+
+
+def kaplan_meier(time, event, alpha: float = 0.05):
+    """Survival curve: (t, S, lo, hi) at 0 and each event time; plot with
+    ax.step(t, S, where="post"). event: 1 = event seen, 0 = censored.
+    CI: Greenwood variance on the log(-log S) scale (stays in [0, 1])."""
+    from statistics import NormalDist
+    time, event = np.asarray(time, float), np.asarray(event, bool)
+    z = NormalDist().inv_cdf(1 - alpha / 2)
+    t_out, s_out, lo, hi = [0.0], [1.0], [1.0], [1.0]
+    s, gw = 1.0, 0.0
+    for t in np.unique(time[event]):
+        n = np.sum(time >= t)
+        d = np.sum((time == t) & event)
+        s *= 1 - d / n
+        gw += d / (n * (n - d)) if n > d else np.inf
+        if 0 < s < 1 and np.isfinite(gw):
+            se = np.sqrt(gw) / abs(np.log(s))
+            a, b = s ** np.exp(z * se), s ** np.exp(-z * se)
+        else:
+            a = b = s
+        t_out.append(t); s_out.append(s); lo.append(a); hi.append(b)
+    return tuple(np.array(v) for v in (t_out, s_out, lo, hi))
+
+
+_NEMENYI_Q = {0.05: [1.960, 2.343, 2.569, 2.728, 2.850, 2.949, 3.031, 3.102, 3.164],
+              0.10: [1.645, 2.052, 2.291, 2.459, 2.589, 2.693, 2.780, 2.855, 2.920]}
+
+
+def critical_difference(scores, alpha: float = 0.05, higher_better: bool = True):
+    """Average rank per method (1 = best) over datasets and the Nemenyi
+    critical difference (Demsar 2006). scores: (datasets, methods), 2-10
+    methods. Methods whose ranks differ by less than cd are not
+    significantly different."""
+    sc = np.asarray(scores, float)
+    sc = -sc if higher_better else sc
+    ranks = np.zeros_like(sc)
+    for i, row in enumerate(sc):
+        order = np.argsort(row, kind="mergesort")
+        r = np.empty(len(row))
+        r[order] = np.arange(1, len(row) + 1)
+        for v in np.unique(row):              # ties: mean rank
+            r[row == v] = r[row == v].mean()
+        ranks[i] = r
+    n, k = sc.shape
+    cd = _NEMENYI_Q[alpha][k - 2] * np.sqrt(k * (k + 1) / (6 * n))
+    return ranks.mean(0), float(cd)
+
+
+def performance_profile(costs, taus):
+    """Dolan-More profile. costs: (problems, solvers), lower is better,
+    np.inf = failed. Returns rho (solvers, len(taus)): fraction of problems
+    each solver solves within tau x the best solver's cost."""
+    c = np.asarray(costs, float)
+    ratio = c / np.min(c, axis=1, keepdims=True)
+    return np.array([[np.mean(ratio[:, s] <= t) for t in taus]
+                     for s in range(c.shape[1])])
+
+
+def power_law_fit(x, y):
+    """Least squares in log-log: y = a * x**b. Returns (a, b)."""
+    b, loga = np.polyfit(np.log(x), np.log(y), 1)
+    return float(np.exp(loga)), float(b)
+
+
+def kde(x, grid, bw: Optional[float] = None):
+    """Gaussian kernel density of x on grid (Scott's rule unless bw)."""
+    x = np.asarray(x, float)
+    bw = bw or 1.06 * x.std(ddof=1) * len(x) ** -0.2
+    z = (np.asarray(grid)[:, None] - x[None]) / bw
+    return np.exp(-0.5 * z ** 2).sum(1) / (len(x) * bw * np.sqrt(2 * np.pi))
+
+
+def qq_points(x):
+    """(theoretical normal quantiles, sorted standardized sample) for a
+    normal Q-Q plot; plot against the y = x line."""
+    from statistics import NormalDist
+    x = np.sort(np.asarray(x, float))
+    n = len(x)
+    p = (np.arange(1, n + 1) - 0.375) / (n + 0.25)     # Blom
+    th = np.array([NormalDist().inv_cdf(q) for q in p])
+    return th, (x - x.mean()) / x.std(ddof=1)
+
+
+# --------------------------------------------------------------------------
+# Layouts: shapes of figure that plain subplots get wrong.
+# --------------------------------------------------------------------------
+def _tight_stack(fig):
+    eng = fig.get_layout_engine()
+    if eng is not None and hasattr(eng, "set"):
+        eng.set(h_pad=0.01, hspace=0)
+
+
+def ratio_axes(fig, ratio: float = 3.0):
+    """Main axes over a ratio/residual strip (HEP style), sharing x with no
+    gap. Returns (ax, ax_ratio). Draw a reference line at 1 (or 0) on
+    ax_ratio and label its y axis "Ratio" / "Data / pred."."""
+    ax, axr = fig.subplots(2, 1, sharex=True,
+                           gridspec_kw=dict(height_ratios=[ratio, 1]))
+    _tight_stack(fig)
+    ax.tick_params(labelbottom=False)
+    return ax, axr
+
+
+def broken_axis(fig, top_ylim, bottom_ylim, ratio: float = 1.0):
+    """Two stacked axes that skip an empty y range (never for bars: their
+    length is the value). Returns (top, bottom); plot the same data on both."""
+    top, bottom = fig.subplots(2, 1, sharex=True,
+                               gridspec_kw=dict(height_ratios=[ratio, 1]))
+    _tight_stack(fig)
+    top.set_ylim(*top_ylim)
+    bottom.set_ylim(*bottom_ylim)
+    top.spines["bottom"].set_visible(False)
+    top.tick_params(bottom=False, labelbottom=False)
+    kw = dict(marker=[(-1, -0.5), (1, 0.5)], markersize=5, linestyle="none",
+              color=top.spines["left"].get_edgecolor(), mec=top.spines["left"].get_edgecolor(),
+              mew=0.6, clip_on=False)
+    top.plot([0], [0], transform=top.transAxes, **kw)
+    bottom.plot([0], [1], transform=bottom.transAxes, **kw)
+    return top, bottom
+
+
+def marginal_axes(fig, ratio: float = 4.0):
+    """Scatter axes with a histogram strip on top and on the right.
+    Returns (ax, ax_top, ax_right)."""
+    gs = fig.add_gridspec(2, 2, width_ratios=[ratio, 1], height_ratios=[1, ratio])
+    ax = fig.add_subplot(gs[1, 0])
+    top = fig.add_subplot(gs[0, 0], sharex=ax)
+    right = fig.add_subplot(gs[1, 1], sharey=ax)
+    for m in (top, right):
+        m.tick_params(labelbottom=False, labelleft=False, bottom=m is top,
+                      left=m is right)
+    top.spines["left"].set_visible(False); top.tick_params(left=False)
+    right.spines["bottom"].set_visible(False); right.tick_params(bottom=False)
+    top.tick_params(bottom=False); right.tick_params(left=False)
+    return ax, top, right
+
+
+def zoom_inset(ax, bounds, xlim, ylim, color=NEUTRAL):
+    """Inset axes magnifying xlim x ylim of ax, with the source box and
+    connector lines drawn. bounds = [x0, y0, w, h] in axes fractions.
+    Returns the inset; plot (or imshow) the same data into it."""
+    ins = ax.inset_axes(bounds, xlim=xlim, ylim=ylim)
+    for sp in ins.spines.values():
+        sp.set_visible(True); sp.set_edgecolor(color)
+    ins.tick_params(labelsize=mpl.rcParams["xtick.labelsize"])
+    ax.indicate_inset_zoom(ins, edgecolor=color, alpha=1, lw=0.6)
+    return ins
+
+
+def beeswarm(ax, data: Sequence, labels: Sequence[str], colors=None,
+             size: float = 3.0, focal=None, positions=None):
+    """Every point, packed sideways so none overlap (small n). size = marker
+    diameter in pt. Sets the y limits from the data first: set your own
+    ylim before calling if you need others. Returns the PathCollections."""
+    positions = np.arange(len(data)) if positions is None else positions
+    allv = np.concatenate([np.asarray(d, float) for d in data])
+    if ax.get_autoscaley_on():
+        pad = 0.06 * (allv.max() - allv.min() or 1)
+        ax.set_ylim(allv.min() - pad, allv.max() + pad)
+    ax.set_xlim(positions[0] - 0.6, positions[-1] + 0.6)
+    ax.figure.draw_without_rendering()          # final axes size
+    to_px = ax.transData
+    d = size * ax.figure.dpi / 72
+    px_per_x = abs(to_px.transform((1, 0))[0] - to_px.transform((0, 0))[0])
+    cols = []
+    for k, (pos, vals) in enumerate(zip(positions, data)):
+        vals = np.asarray(vals, float)
+        ypx = to_px.transform(np.c_[np.zeros_like(vals), vals])[:, 1]
+        placed = []                            # (x_px, y_px)
+        xs = np.zeros(len(vals))
+        for i in np.argsort(ypx):
+            for step in range(len(vals) * 2 + 1):
+                off = (step + 1) // 2 * (1 if step % 2 else -1) * d * 0.5
+                if all((off - px) ** 2 + (ypx[i] - py) ** 2 >= (0.98 * d) ** 2
+                       for px, py in placed if abs(ypx[i] - py) < d):
+                    break
+            placed.append((off, ypx[i]))
+            xs[i] = off / px_per_x
+        c = (colors[k] if colors is not None else
+             FOCAL if labels[k] == focal else NEUTRAL)
+        cols.append(ax.scatter(pos + xs, vals, s=size ** 2, color=c,
+                               edgecolor="white", linewidth=0.3, zorder=3))
+    ax.set_xticks(positions, labels)
+    ax.tick_params(axis="x", length=0)
+    return cols
+
+
+def squarify(sizes, x: float, y: float, w: float, h: float):
+    """Squarified treemap layout (Bruls et al. 2000). sizes sorted largest
+    first gives the squarest boxes. Returns [(x, y, w, h)] in input order."""
+    sizes = np.asarray(sizes, float)
+    order = np.argsort(-sizes, kind="mergesort")
+    vals = list(sizes[order] * w * h / sizes.sum())
+    rects = []
+
+    def worst(row, side):
+        s = sum(row)
+        return max(max(side ** 2 * r / s ** 2, s ** 2 / (side ** 2 * r)) for r in row)
+
+    while vals:
+        side = min(w, h)
+        row = [vals.pop(0)]
+        while vals and worst(row + [vals[0]], side) <= worst(row, side):
+            row.append(vals.pop(0))
+        s = sum(row)
+        if w >= h:                               # fill a column on the left
+            cw, cy = s / h, y
+            for r in row:
+                rects.append((x, cy, cw, r / cw)); cy += r / cw
+            x, w = x + cw, w - cw
+        else:                                    # fill a row at the bottom
+            rh, cx = s / w, x
+            for r in row:
+                rects.append((cx, y, r / rh, rh)); cx += r / rh
+            y, h = y + rh, h - rh
+    out = [None] * len(sizes)
+    for k, i in enumerate(order):
+        out[i] = rects[k]
+    return out

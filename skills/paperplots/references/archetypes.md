@@ -56,3 +56,6 @@ in `examples/gallery.py`.
   differs. This is a figure, not a plot; build with `imshow` + `axis("off")`.
 - Architecture / pipeline diagrams are not plots: use a diagram skill
   (TikZ / draw.io), not matplotlib.
+- Any other chart (survival, volcano, ROC/PR, pass@k, embeddings, Sankey,
+  UpSet, ternary, ratio panels, ...): see `catalog.md`, which has a tested
+  recipe for each.

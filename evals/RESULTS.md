@@ -60,10 +60,21 @@ unused 0–0.5 range and sets `ylim` with headroom above the top bracket.
 **Partial fix.** The checker cannot flag "unused axis range" in general,
 so this rests on the critique checklist.
 
+### Second re-run (after the "no wasted space" hard rule)
+
+Added to SKILL.md hard rules: dots, lines and points zoom to the data
+(plus room for brackets and labels); only bars must include zero; the
+figure is as short as the data allow.
+
+`nature-groups`, with the plugin: **13 turns, $0.64** (was 26 / $0.90).
+The y axis now starts at 0.4 instead of 0, the empty band above the top
+bracket is gone, aspect 0.72 (was 0.95 → 0.8). Statistics unchanged
+(ANOVA + Tukey). The layout gap to the baseline is closed; the baseline
+still adds "n = 12" under each group, a nice touch the skill did not.
+**Fixed** (one run; re-run 3× before treating as settled).
+
 ## Open items
 
-- Unused axis range / headroom in dot plots (above): the next guidance
-  change to try, then re-run `nature-groups`.
 - The plugin roughly doubles turns. Acceptable for publication figures,
   but worth watching.
 - One run per cell: model output varies between runs, so treat single

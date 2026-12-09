@@ -117,3 +117,12 @@ def test_arrow_to_a_point_is_not_text_on_data():
     ax.annotate("note", xy=(1.5, 2.25), xytext=(0.2, 3.8),
                 arrowprops=dict(arrowstyle="-", lw=0.6))
     assert pp.check(fig) == []
+
+
+def test_missing_glyph_is_flagged():
+    pp.set_style("icml")
+    fig, ax = plt.subplots(figsize=pp.figsize("icml", "half"))
+    ax.set_title("ok ✓")
+    issues = pp.check(fig)
+    plt.close(fig)
+    assert any("glyph" in i for i in issues), issues
