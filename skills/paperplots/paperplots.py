@@ -24,27 +24,43 @@ Design rules baked in
 from __future__ import annotations
 
 import colorsys
-from typing import Dict, Iterable, Optional, Sequence
+from pathlib import Path
+from typing import Dict, Iterable, List, Optional, Sequence
 
 import matplotlib as mpl
 import matplotlib.pyplot as plt
 import numpy as np
+from matplotlib import collections as mcoll
 from matplotlib import colors as mcolors
+from matplotlib import font_manager
+from matplotlib import patches as mpatches
+from matplotlib import text as mtext
 from matplotlib.ticker import FuncFormatter
 
 # --------------------------------------------------------------------------
 # Venue geometry (inches). Text width = full; column width = half.
 # NeurIPS / ICLR are single column (5.5 in text block); "half" is a
 # side-by-side subfigure. ICML is two-column (3.25 in column, 6.75 in page).
+# font = default family; min_pt = smallest text allowed in print.
+# Values are the usual template ones: see references/venues.md, and measure
+# \textwidth in your own template when in doubt.
 # --------------------------------------------------------------------------
 VENUES = {
     "neurips": dict(full=5.5, half=2.7, base=9),
     "iclr": dict(full=5.5, half=2.7, base=9),
     "icml": dict(full=6.75, half=3.25, base=9),
     "cvpr": dict(full=6.875, half=3.25, base=9),
+    "acl": dict(full=6.3, half=3.03, base=9),
+    "aaai": dict(full=7.0, half=3.3, base=9),
+    "ieee": dict(full=7.16, half=3.5, base=8),
+    "acm": dict(full=7.0, half=3.33, base=8),
     "arxiv": dict(full=6.5, half=3.2, base=9),
-    "slide": dict(full=13.33, half=6.4, base=20),
+    "nature": dict(full=7.2, half=3.5, base=7, font="sans", min_pt=5),
+    "science": dict(full=7.24, half=2.24, base=7, font="sans", min_pt=5),
+    "pnas": dict(full=7.0, half=3.42, base=8, font="sans"),
+    "slide": dict(full=13.33, half=6.4, base=20, font="sans", min_pt=14),
 }
+_CURRENT = {"venue": "neurips"}   # last venue passed to set_style
 GOLDEN = (5 ** 0.5 - 1) / 2  # 0.618
 
 # --------------------------------------------------------------------------
@@ -76,20 +92,23 @@ CM = ["Latin Modern Roman", "LM Roman 10", "CMU Serif", "cmr10",
       "DejaVu Serif"]
 
 
-def set_style(venue: str = "neurips", font: str = "serif",
+def set_style(venue: str = "neurips", font: Optional[str] = None,
               sizes: Optional[Sequence[float]] = None,
               usetex: bool = False, grid: bool = False) -> None:
     """Apply the paper style globally.
 
     venue : key of VENUES (sets default sizes)
     font  : "serif" (Times, matches NeurIPS/ICML/ICLR body), "sans", or "cm"
-            (Computer Modern, matches default LaTeX / arXiv)
+            (Computer Modern, matches default LaTeX / arXiv). Default: the
+            venue's (sans for journals and slides, serif otherwise).
     sizes : (labels, legend+annotations, ticks) in pt. Default (9, 8, 7);
             7 pt is the smallest size that stays readable in print.
     usetex: render all text with your LaTeX install (slower, exact match).
     grid  : light horizontal grid on the value axis.
     """
     v = VENUES[venue]
+    _CURRENT["venue"] = venue
+    font = font or v.get("font", "serif")
     base = v["base"]
     big, mid, small = sizes if sizes else (base, base - 1, base - 2)
     family = {"serif": SERIF, "sans": SANS, "cm": CM}[font]
@@ -171,6 +190,8 @@ def set_style(venue: str = "neurips", font: str = "serif",
         "ps.fonttype": 42,
         "svg.fonttype": "none",
     })
+    if font == "cm":                     # cmr10 has no minus glyph outside mathtext
+        mpl.rcParams["axes.formatter.use_mathtext"] = True
     if usetex:
         pre = {"serif": r"\usepackage{times}\usepackage{amsmath}",
                "sans": r"\usepackage{helvet}\renewcommand{\familydefault}{\sfdefault}\usepackage{amsmath}",
@@ -233,10 +254,159 @@ def goodness_cue(ax, text: str = "higher is better", loc: str = "upper left"):
             fontsize=mpl.rcParams["legend.fontsize"], color=NEUTRAL)
 
 
-def save(fig, stem: str, formats: Iterable[str] = ("pdf", "png")):
-    """Save a vector PDF for LaTeX plus a PNG for slides/README."""
+def save(fig, stem: str, formats: Iterable[str] = ("pdf", "png"),
+         checks: bool = True) -> List[str]:
+    """Save a vector PDF for LaTeX plus a PNG for slides/README.
+
+    Then run check() and print what it finds (also Type 3 fonts in the PDF).
+    Returns the list of problems: empty means ready for the paper.
+    """
     for f in formats:
         fig.savefig(f"{stem}.{f}")
+    if not checks:
+        return []
+    issues = check(fig)
+    if "pdf" in formats and b"/Subtype /Type3" in Path(f"{stem}.pdf").read_bytes():
+        issues.append("PDF has Type 3 fonts (camera-ready checks reject them): "
+                      "set rcParams['pdf.fonttype'] = 42")
+    if issues:
+        print(f"paperplots: {stem}: {len(issues)} problem(s)")
+        for i in issues:
+            print("  -", i)
+    return issues
+
+
+# --------------------------------------------------------------------------
+# Checks: what reviewers and camera-ready tools catch, caught first.
+# --------------------------------------------------------------------------
+def _short(t) -> str:
+    s = t.get_text().replace("\n", " ").strip()
+    return repr(s if len(s) <= 28 else s[:25] + "...")
+
+
+def _drawn_texts(fig):
+    """Visible, non-empty Text artists that will actually be drawn
+    (tick labels outside the view limits are skipped)."""
+    hidden = set()
+    for ax in fig.axes:
+        for axis in (ax.xaxis, ax.yaxis):
+            lo, hi = sorted(axis.get_view_interval())
+            eps = 1e-9 * (hi - lo or 1)
+            for tick in axis.get_major_ticks() + axis.get_minor_ticks():
+                if not lo - eps <= tick.get_loc() <= hi + eps:
+                    hidden.update((id(tick.label1), id(tick.label2)))
+    out = []
+    for t in fig.findobj(mtext.Text):
+        if id(t) in hidden or not t.get_text().strip():
+            continue
+        if t.get_visible() and (t.axes is None or t.axes.get_visible()):
+            out.append(t)
+    return out
+
+
+def _hits_data(ax, box, include_bars=False) -> bool:
+    for ln in ax.lines:
+        if not ln.get_visible() or len(ln.get_xdata()) == 0:
+            continue
+        path = ln.get_transform().transform_path(ln.get_path())
+        if ln.get_linestyle() not in ("None", "", " ") and len(path.vertices) > 1:
+            if path.intersects_bbox(box, filled=False):
+                return True
+        if ln.get_marker() not in (None, "None", "", " "):
+            if box.count_contains(path.vertices):
+                return True
+    for col in ax.collections:
+        if isinstance(col, mcoll.PathCollection) and col.get_visible():
+            pts = col.get_offset_transform().transform(col.get_offsets())
+            if len(pts) and box.count_contains(pts):
+                return True
+    if include_bars:
+        for p in ax.patches:
+            if isinstance(p, mpatches.Rectangle) and p.get_visible() and \
+                    p.get_window_extent().overlaps(box):
+                return True
+    return False
+
+
+def check(fig, min_pt: Optional[float] = None) -> List[str]:
+    """List the problems in a figure as it will be saved. Empty list = clean.
+
+    Flags: text overlapping text; text below the venue's minimum size (at
+    the size it will print); a saved page wider or narrower than designed
+    (LaTeX would rescale every font); annotations or legends sitting on
+    lines, points or bars; fonts silently replaced by a fallback.
+    """
+    fig.draw_without_rendering()
+    r = fig.canvas.get_renderer()
+    px = fig.dpi / 72                          # pixels per point
+    min_pt = min_pt or VENUES[_CURRENT["venue"]].get("min_pt", 6)
+    issues = []
+
+    # 1. width as saved vs as designed
+    w = fig.get_figwidth()
+    saved = w
+    if mpl.rcParams["savefig.bbox"] == "tight":
+        saved = fig.get_tightbbox(r).width + 2 * mpl.rcParams["savefig.pad_inches"]
+    scale = w / saved
+    if abs(scale - 1) > 0.03:
+        what = "wide" if saved > w else "narrow"
+        issues.append(
+            f"saved PDF is {saved:.2f} in {what}, designed for {w:.2f} in: "
+            + ("something sticks out past the figure (legend, label, "
+               "annotation); move it inside. " if saved > w else
+               "the figure has empty margins. ")
+            + f"Placed at its design width, all text scales by {scale:.2f}.")
+
+    texts = _drawn_texts(fig)
+    boxes = [t.get_window_extent(r) for t in texts]
+
+    # 2. size at print
+    small = sorted({round(t.get_fontsize() * min(scale, 1), 1) for t in texts
+                    if t.get_fontsize() * min(scale, 1) < min_pt - 0.05})
+    for size in small:
+        who = [_short(t) for t in texts
+               if round(t.get_fontsize() * min(scale, 1), 1) == size][:3]
+        issues.append(f"text prints at {size} pt, below the {min_pt:g} pt "
+                      f"minimum: {', '.join(who)}")
+
+    # 3. text on text
+    pad = 0.5 * px
+    shrunk = [b.expanded(1, 1).padded(-pad) for b in boxes]
+    for i in range(len(texts)):
+        for j in range(i + 1, len(texts)):
+            if shrunk[i].width > 0 and shrunk[j].width > 0 and \
+                    shrunk[i].overlaps(shrunk[j]):
+                issues.append(f"text overlap: {_short(texts[i])} and "
+                              f"{_short(texts[j])}")
+
+    # 4. annotations and legends on data
+    for ax in fig.axes:
+        for t in ax.texts:
+            if t in texts and _hits_data(ax, t.get_window_extent(r).padded(-pad)):
+                issues.append(f"text {_short(t)} sits on data: move it off "
+                              "the lines/points (xytext offset or another spot)")
+        leg = ax.get_legend()
+        if leg is not None and leg.get_visible() and \
+                _hits_data(ax, leg.get_window_extent(r).padded(-pad), True):
+            issues.append("legend covers data: move it (loc=...) or put it "
+                          "above the axes / label lines directly")
+
+    # 5. fonts that fell back to matplotlib's DejaVu
+    seen = set()
+    for t in texts:
+        fp = t.get_fontproperties()
+        fam = fp.get_family()[0]
+        wanted = mpl.rcParams.get(f"font.{fam}", [fam]) if fam in (
+            "serif", "sans-serif", "monospace") else [fam]
+        real = [n for n in wanted if "dejavu" not in n.lower()]
+        got = font_manager.FontProperties(
+            fname=font_manager.findfont(fp)).get_name()
+        if real and got.lower() not in {n.lower() for n in real} \
+                and (real[0], got) not in seen:
+            seen.add((real[0], got))
+            issues.append(f"font {real[0]!r} not found, text uses {got!r}: "
+                          "install it or pick another font in set_style")
+    return issues
 
 
 # --------------------------------------------------------------------------
@@ -252,7 +422,9 @@ def grouped_bars(ax, groups: Sequence[str], series: Dict[str, Sequence[float]],
     """Benchmark-style grouped bar chart.
 
     series     : {name: values per group}; the dict order is the bar order.
-    focal      : name of the proposed method: hatched and bold value labels.
+    focal      : name of the proposed method: drawn hatched.
+    bold_best  : bold the best value in each group (ties all bold), whoever
+                 it belongs to. The focal method is never bolded when it loses.
     sublabels  : small italic metric under each group name, e.g. "(Pass@1)".
     annotate   : "all", "focal", "best" or "none" for value labels on bars.
     rotate_values : vertical value labels (use when bars are narrow).
@@ -266,7 +438,8 @@ def grouped_bars(ax, groups: Sequence[str], series: Dict[str, Sequence[float]],
     x = np.arange(len(groups))
     bw = group_width / k
     vals = np.array([series[n] for n in names], dtype=float)
-    best = np.nanargmax(vals, axis=0)
+    with np.errstate(invalid="ignore"):
+        is_best = np.isclose(vals, np.nanmax(vals, axis=0))
     fs = mpl.rcParams["xtick.labelsize"]
     bars = {}
     for i, n in enumerate(names):
@@ -280,10 +453,10 @@ def grouped_bars(ax, groups: Sequence[str], series: Dict[str, Sequence[float]],
         bars[n] = b
         for j, rect in enumerate(b):
             show = (annotate == "all" or (annotate == "focal" and is_focal)
-                    or (annotate == "best" and best[j] == i))
+                    or (annotate == "best" and is_best[i, j]))
             if not show or np.isnan(vals[i, j]):
                 continue
-            weight = "bold" if (bold_best and (is_focal or (focal is None and best[j] == i))) else "normal"
+            weight = "bold" if (bold_best and is_best[i, j]) else "normal"
             up = vals[i, j] >= baseline
             ax.annotate(value_fmt.format(vals[i, j]),
                         (rect.get_x() + rect.get_width() / 2, vals[i, j]),
@@ -337,28 +510,26 @@ def line_with_band(ax, x, runs, label: str, color, band: str = "std",
 
 def label_line_ends(ax, lines, labels=None, dx: float = 4, min_gap_pt=None):
     """Put each series' name at the right end of its line (no legend box).
-    Labels are nudged apart vertically so they never overlap."""
+    Labels are nudged apart vertically so they never overlap.
+    Call it last, after limits and scales are set: it lays the figure out
+    once to measure where the line ends really are."""
     labels = labels or [l.get_label() for l in lines]
     fs = mpl.rcParams["legend.fontsize"]
     gap = min_gap_pt or fs * 1.15
-    pts = []
-    for ln in lines:
-        xd, yd = ln.get_xdata(), ln.get_ydata()
-        xy = ax.transData.transform((xd[-1], yd[-1]))
-        pts.append([xy[1], ln])
-    order = sorted(range(len(pts)), key=lambda i: pts[i][0])
-    ys = [pts[i][0] for i in order]
-    dpi_scale = ax.figure.dpi / 72
-    for a in range(1, len(ys)):          # push upward to keep a gap
-        ys[a] = max(ys[a], ys[a - 1] + gap * dpi_scale)
-    for idx, y in zip(order, ys):
-        ln = pts[idx][1]
-        xd = ln.get_xdata()
-        x_disp = ax.transData.transform((xd[-1], 0))[0]
-        xa, ya = ax.transAxes.inverted().transform((x_disp, y))
-        ax.annotate(labels[lines.index(ln)], (xa, ya), xycoords="axes fraction",
-                    xytext=(dx, 0), textcoords="offset points", va="center",
-                    ha="left", color=ln.get_color(), fontsize=fs,
+    ax.figure.draw_without_rendering()       # final limits and layout
+    to_pt = 72 / ax.figure.dpi
+    ends = [(np.asarray(ln.get_xdata())[-1], np.asarray(ln.get_ydata())[-1])
+            for ln in lines]
+    y_pt = [ax.transData.transform(e)[1] * to_pt for e in ends]
+    order = np.argsort(y_pt)
+    ys = [y_pt[i] for i in order]
+    for a in range(1, len(ys)):              # push upward to keep a gap
+        ys[a] = max(ys[a], ys[a - 1] + gap)
+    for i, y in zip(order, ys):
+        # anchored to the data point, so later layout changes keep it there
+        ax.annotate(labels[i], ends[i], xytext=(dx, y - y_pt[i]),
+                    textcoords="offset points", va="center", ha="left",
+                    color=lines[i].get_color(), fontsize=fs,
                     annotation_clip=False)
 
 
@@ -390,15 +561,23 @@ def ramp_hist(ax, data, bins, cmap: str = "Reds", log: bool = True,
     return counts, edges
 
 
-def annotated_heatmap(ax, M, rows, cols, cmap: str = "RdBu", center: float = 0.0,
+def annotated_heatmap(ax, M, rows, cols, cmap: str = "RdBu",
+                      center: Optional[float] = 0.0,
                       fmt: str = "{:+.1f}", cbar_label: Optional[str] = None,
                       vlim: Optional[float] = None, bold_mask=None):
-    """Heatmap with the value printed in every cell, diverging around
-    `center` (e.g. 0 for deltas vs the full model)."""
+    """Heatmap with the value printed in every cell.
+
+    center : diverging colours around this value (e.g. 0 for deltas vs the
+             full model). None = sequential colours from min to max: use it
+             when all values share a sign, so no half of the map is wasted.
+    """
     M = np.asarray(M, dtype=float)
-    vlim = vlim or np.nanmax(np.abs(M - center))
-    norm = mcolors.TwoSlopeNorm(vcenter=center, vmin=center - vlim,
-                                vmax=center + vlim)
+    if center is None:
+        norm = mcolors.Normalize(vmin=np.nanmin(M), vmax=np.nanmax(M))
+    else:
+        vlim = vlim or np.nanmax(np.abs(M - center)) or 1.0
+        norm = mcolors.TwoSlopeNorm(vcenter=center, vmin=center - vlim,
+                                    vmax=center + vlim)
     im = ax.imshow(M, cmap=cmap, norm=norm, aspect="auto")
     cm = plt.get_cmap(cmap)
     fs = mpl.rcParams["xtick.labelsize"]
@@ -418,7 +597,8 @@ def annotated_heatmap(ax, M, rows, cols, cmap: str = "RdBu", center: float = 0.0
     cb = ax.figure.colorbar(im, ax=ax, fraction=0.05, pad=0.03)
     cb.outline.set_visible(False)
     cb.ax.tick_params(length=2, width=0.5)
-    cb.set_ticks([center - vlim, center, center + vlim])
+    if center is not None:
+        cb.set_ticks([center - vlim, center, center + vlim])
     if cbar_label:
         cb.set_label(cbar_label)
     return im, cb
@@ -449,18 +629,18 @@ def booktabs_table(rows: Sequence[str], cols: Sequence[str], mean, std=None,
     Needs in your preamble: \\usepackage{booktabs,xcolor,colortbl}
     groups : optional list of (title, n_cols) for a spanning header row.
     highlight_row : row name to shade (usually "Ours").
+    NaN in mean prints as "--". Ties share bold / underline.
     """
     mean = np.asarray(mean, dtype=float)
     std = None if std is None else np.asarray(std, dtype=float)
-    nr, nc = mean.shape
+    nc = mean.shape[1]
     hb = higher_better if higher_better is not None else [True] * nc
     rank = np.zeros_like(mean, dtype=int)
-    for j in range(nc):
+    for j in range(nc):                      # ties share a rank; NaN unranked
         col = mean[:, j] if hb[j] else -mean[:, j]
-        order = np.argsort(-col)
-        rank[order[0], j] = 1
-        if nr > 1:
-            rank[order[1], j] = 2
+        distinct = np.unique(col[~np.isnan(col)])[::-1]
+        for r, v in enumerate(distinct[:2], start=1):
+            rank[col == v, j] = r
     arrows = [r"$\uparrow$" if h else r"$\downarrow$" for h in hb]
     out = [r"\begin{table}[t]", r"\centering", r"\small"]
     if caption:
@@ -481,6 +661,9 @@ def booktabs_table(rows: Sequence[str], cols: Sequence[str], mean, std=None,
     for i, r in enumerate(rows):
         cells = []
         for j in range(nc):
+            if np.isnan(mean[i, j]):
+                cells.append("--")
+                continue
             s = fmt.format(mean[i, j])
             if rank[i, j] == 1:
                 s = rf"\textbf{{{s}}}"

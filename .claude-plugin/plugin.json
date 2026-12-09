@@ -1,0 +1,20 @@
+{
+  "name": "paperplots",
+  "description": "Publication-quality research paper figures with matplotlib: venue-sized, paper fonts, focal-method emphasis, honest uncertainty, and automatic checks for overlap, font size, width and fonts.",
+  "version": "0.1.0",
+  "author": {
+    "name": "kowshik24"
+  },
+  "keywords": [
+    "matplotlib",
+    "figures",
+    "plots",
+    "research",
+    "paper",
+    "neurips",
+    "latex"
+  ],
+  "skills": [
+    "./skills/paperplots"
+  ]
+}

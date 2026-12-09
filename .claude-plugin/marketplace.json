@@ -1,0 +1,16 @@
+{
+  "name": "paperplots",
+  "description": "Claude Code skill for publication-quality research paper figures.",
+  "owner": {
+    "name": "kowshik24"
+  },
+  "plugins": [
+    {
+      "name": "paperplots",
+      "source": "./",
+      "description": "Publication-quality research paper figures with matplotlib, checked before they ship.",
+      "version": "0.1.0",
+      "category": "productivity"
+    }
+  ]
+}

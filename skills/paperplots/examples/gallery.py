@@ -2,16 +2,19 @@
 Gallery of paper-style figures made with paperplots.py.
 All numbers are SYNTHETIC and model names are placeholders: swap in your own.
 
-    python gallery.py            # writes figures into ./gallery/
+    python examples/gallery.py   # writes figures into gallery/ (prints any check problems)
 """
+import sys
 from pathlib import Path
 
 import matplotlib.pyplot as plt
 import numpy as np
 
-import paperplots as pp
+SKILL = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(SKILL))
+import paperplots as pp  # noqa: E402
 
-OUT = Path(__file__).with_name("gallery")
+OUT = SKILL / "gallery"
 rng = np.random.default_rng(7)
 
 
@@ -171,7 +174,8 @@ def fig_ablation_pareto():
     D = np.array([[-3.1, -5.4, -2.2, -1.8, 0], [-1.2, -2.9, -4.6, -0.9, 0],
                   [-0.8, -1.5, -1.1, -0.6, 0], [-0.3, -0.6, -0.2, -0.4, 0]])
     D[:, -1] = D[:, :-1].mean(1)
-    pp.annotated_heatmap(a, D, rows, cols, cmap="RdBu", center=0, vlim=6,
+    # every delta is negative: sequential map (darker = bigger drop), not diverging
+    pp.annotated_heatmap(a, D, rows, cols, cmap="Reds_r", center=None,
                          cbar_label="Δ accuracy vs. full (pts)")
     a.set_title("Every component helps; EMA least")
 
@@ -182,7 +186,7 @@ def fig_ablation_pareto():
     ours = np.array([n.startswith("Ours") for n in names])
     front = pp.pareto_front(lat, acc)
     fx, fy = lat[front], acc[front]
-    b.step(np.r_[fx, 200], np.r_[fy, fy[-1]], where="post", color=pp.NEUTRAL,
+    b.step(np.r_[fx, 320], np.r_[fy, fy[-1]], where="post", color=pp.NEUTRAL,
            lw=0.8, ls=(0, (3, 2)), zorder=1)
     b.scatter(lat[~ours], acc[~ours], s=18, color="#BDBDBD", edgecolor="#7A7A7A",
               lw=0.5, zorder=3)
@@ -190,7 +194,7 @@ def fig_ablation_pareto():
     b.scatter(lat[ours], acc[ours], s=26, color=pp.FOCAL, marker="*", zorder=4)
     offs = {"Ours-S": (4, -9), "Ours-M": (-6, 5), "Ours-L": (-6, 5),
             "Model A": (5, -2), "Model B": (5, -6), "Model C": (5, -9),
-            "Model D": (5, -2), "Model E": (0, 7)}
+            "Model D": (5, -2), "Model E": (5, -6)}
     for n, x, y, o in zip(names, lat, acc, ours):
         dx, dy = offs[n]
         b.annotate(n, (x, y), xytext=(dx, dy), textcoords="offset points",
@@ -202,7 +206,7 @@ def fig_ablation_pareto():
     b.set_xscale("log")
     b.set_xticks([10, 30, 100])
     b.xaxis.set_major_formatter(plt.FuncFormatter(lambda v, _: f"{v:g}"))
-    b.set_xlim(8, 200)
+    b.set_xlim(8, 320)
     b.set_ylim(63, 84)
     b.set_xlabel("Latency per sample (ms, log)")
     b.set_ylabel("Accuracy (%)")
