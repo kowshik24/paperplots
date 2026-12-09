@@ -79,7 +79,7 @@ def loss_landscape(fig):
     cb.outline.set_visible(False)
 
 
-@recipe("Loss landscape (3D surface)", aspect=0.95)
+@recipe("Loss landscape (3D surface)", aspect=1.0)
 def loss_surface_3d(fig):
     ax = fig.add_subplot(projection="3d")
     a, b, z = _landscape()
@@ -91,7 +91,7 @@ def loss_surface_3d(fig):
     ax.set_zlabel("Loss", labelpad=-6)
     ax.tick_params(pad=-3)
     ax.set_xticks([-1, 0, 1]); ax.set_yticks([-1, 0, 1]); ax.set_zticks([1.5, 2.5])
-    ax.set_box_aspect((1, 1, 0.6))           # 3D fills width only near-square
+    ax.set_box_aspect((1, 1, 0.6), zoom=0.8)  # Leave room for projected axis labels.
     for axis in (ax.xaxis, ax.yaxis, ax.zaxis):
         axis.pane.set_facecolor("white")
         axis.pane.set_edgecolor(pp.GRID)

@@ -63,7 +63,7 @@ def scalogram(fig):
     cb.outline.set_visible(False)
 
 
-@recipe("Recurrence plot", aspect=1.0)
+@recipe("Recurrence plot", aspect=1.05)
 def recurrence(fig):
     ax = fig.subplots()
     x = np.empty(400)

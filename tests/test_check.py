@@ -122,7 +122,7 @@ def test_arrow_to_a_point_is_not_text_on_data():
 def test_missing_glyph_is_flagged():
     pp.set_style("icml")
     fig, ax = plt.subplots(figsize=pp.figsize("icml", "half"))
-    ax.set_title("ok ✓")
+    ax.set_title("missing \u0378", fontfamily="DejaVu Serif")  # Unassigned code point in the bundled test font.
     issues = pp.check(fig)
     plt.close(fig)
     assert any("glyph" in i for i in issues), issues
