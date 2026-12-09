@@ -41,7 +41,8 @@ from matplotlib.ticker import FuncFormatter
 # Venue geometry (inches). Text width = full; column width = half.
 # NeurIPS / ICLR are single column (5.5 in text block); "half" is a
 # side-by-side subfigure. ICML is two-column (3.25 in column, 6.75 in page).
-# font = default family; min_pt = smallest text allowed in print.
+# font = default family; min_pt = smallest text allowed in print;
+# sizes = (labels, legend, ticks) when base, base-1, base-2 is not right.
 # Values are the usual template ones: see references/venues.md, and measure
 # \textwidth in your own template when in doubt.
 # --------------------------------------------------------------------------
@@ -55,8 +56,9 @@ VENUES = {
     "ieee": dict(full=7.16, half=3.5, base=8),
     "acm": dict(full=7.0, half=3.33, base=8),
     "arxiv": dict(full=6.5, half=3.2, base=9),
-    "nature": dict(full=7.2, half=3.5, base=7, font="sans", min_pt=5),
-    "science": dict(full=7.24, half=2.24, base=7, font="sans", min_pt=5),
+    # journals allow 5-7 pt; 5 pt is the floor, not a target
+    "nature": dict(full=7.2, half=3.5, base=7, font="sans", min_pt=5, sizes=(7, 6, 6)),
+    "science": dict(full=7.24, half=2.24, base=7, font="sans", min_pt=5, sizes=(7, 6, 6)),
     "pnas": dict(full=7.0, half=3.42, base=8, font="sans"),
     "slide": dict(full=13.33, half=6.4, base=20, font="sans", min_pt=14),
 }
@@ -110,7 +112,7 @@ def set_style(venue: str = "neurips", font: Optional[str] = None,
     _CURRENT["venue"] = venue
     font = font or v.get("font", "serif")
     base = v["base"]
-    big, mid, small = sizes if sizes else (base, base - 1, base - 2)
+    big, mid, small = sizes or v.get("sizes") or (base, base - 1, base - 2)
     family = {"serif": SERIF, "sans": SANS, "cm": CM}[font]
     generic = "sans-serif" if font == "sans" else "serif"
     mathfont = {"serif": "stix", "sans": "dejavusans", "cm": "cm"}[font]
@@ -393,7 +395,10 @@ def check(fig, min_pt: Optional[float] = None) -> List[str]:
             + f"Placed at its design width, all text scales by {scale:.2f}.")
 
     texts = _drawn_texts(fig)
-    boxes = [t.get_window_extent(r) for t in texts]
+    # Text's own box: for annotations this leaves out the arrow, which is
+    # meant to touch the point it labels and may cross other series.
+    boxes = [mtext.Text.get_window_extent(t, r) for t in texts]
+    box_of = dict(zip(map(id, texts), boxes))
 
     # 2. size at print
     small = sorted({round(t.get_fontsize() * min(scale, 1), 1) for t in texts
@@ -417,7 +422,7 @@ def check(fig, min_pt: Optional[float] = None) -> List[str]:
     # 4. annotations and legends on data
     for ax in fig.axes:
         for t in ax.texts:
-            if t in texts and _hits_data(ax, t.get_window_extent(r).padded(-pad)):
+            if id(t) in box_of and _hits_data(ax, box_of[id(t)].padded(-pad)):
                 issues.append(f"text {_short(t)} sits on data: move it off "
                               "the lines/points (xytext offset or another spot)")
         leg = ax.get_legend()
@@ -621,7 +626,8 @@ def annotated_heatmap(ax, M, rows, cols, cmap: str = "RdBu",
             r, g, b, _ = cm(norm(M[i, j]))
             lum = 0.2126 * r + 0.7152 * g + 0.0722 * b
             w = "bold" if (bold_mask is not None and bold_mask[i, j]) else "normal"
-            ax.text(j, i, fmt.format(M[i, j]), ha="center", va="center",
+            ax.text(j, i, fmt.format(M[i, j]).replace("-", "\u2212"),  # true minus
+                    ha="center", va="center",
                     fontsize=fs, fontweight=w,
                     color="white" if lum < 0.45 else TEXT)
     ax.set_xticks(range(len(cols)), cols)

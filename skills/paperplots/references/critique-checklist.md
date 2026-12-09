@@ -30,6 +30,9 @@ Fix, re-render, look again (at most 3 rounds; then report what is left).
       the data order.
 - [ ] Nothing crowded: labels have breathing room, no tick label collisions,
       no annotations touching markers.
+- [ ] Nothing wasted: no empty bands above or below the data, no axis range
+      the data never use (dots, lines and points may zoom; only bars must
+      start at zero). If the PNG has blank space, shorten the figure.
 
 ## Consistency (multi-figure papers)
 - [ ] Same method → same colour/marker in every figure.

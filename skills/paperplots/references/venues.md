@@ -31,8 +31,8 @@ one-column layouts. Inches. `sizes` = (labels, legend, ticks) in pt.
 | `ieee` | 2-col | 7.16 | 3.5 | Times | 8/7/6 | 6 |
 | `acm` | 2-col | 7.0 | 3.33 | Linux Libertine → use serif | 8/7/6 | 6 |
 | `arxiv` | 1-col, 1 in margins | 6.5 | 3.2 | Computer Modern (`font="cm"`) | 9/8/7 | 6 |
-| `nature` | 89 / 183 mm | 7.2 | 3.5 | Helvetica/Arial (sans) | 7/6/5 | 5 |
-| `science` | 1 / 3 col (5.7 / 18.4 cm) | 7.24 | 2.24 | Helvetica (sans) | 7/6/5 | 5 |
+| `nature` | 89 / 183 mm | 7.2 | 3.5 | Helvetica/Arial (sans) | 7/6/6 | 5 |
+| `science` | 1 / 3 col (5.7 / 18.4 cm) | 7.24 | 2.24 | Helvetica (sans) | 7/6/6 | 5 |
 | `pnas` | 8.7 / 17.8 cm | 7.0 | 3.42 | Helvetica (sans) | 8/7/6 | 6 |
 | `slide` | 16:9 | 13.33 | 6.4 | sans | 20/19/18 | 14 |
 
@@ -46,9 +46,11 @@ Notes
 - Journals (Nature, Science, Cell, PNAS) want sans-serif text, lowercase
   bold panel letters (**a**, **b**) and usually 5–7 pt text. ML conferences
   use the body serif; match it so figures read as part of the page.
-- Heights: there is no rule except the page. Use the aspect that suits the
-  data (log-log scaling plots ≈ square; time series wide). A full-width ML
-  figure is typically 0.30–0.45 × width tall.
+- Heights: there is no rule except the page, and page space is scarce.
+  Make figures as short as the data allow (log-log scaling plots ≈ square;
+  time series wide). A full-width ML figure is typically 0.30–0.45 × width
+  tall; a single-column figure 0.6–0.8 × width. A taller figure must earn
+  it with content, not empty bands.
 
 ## Placing the PDF so nothing rescales
 

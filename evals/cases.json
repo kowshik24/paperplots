@@ -1,0 +1,42 @@
+[
+  {
+    "id": "loss-curves",
+    "prompt": "I'm writing an ICML paper. Make a half-column figure of validation loss vs training steps from results/curves.csv comparing our optimizer (Ours) with AdamW and Lion, averaged over the 5 seeds. Put the figure files in figures/.",
+    "data": "curves",
+    "expect_skill": true,
+    "width_in": 3.25,
+    "review": "seed bands or spread shown and explained; Ours emphasised; direct labels or clean legend"
+  },
+  {
+    "id": "benchmark-bars",
+    "prompt": "Make a full-width figure for our NeurIPS paper comparing our model with the four baselines on the six benchmarks in results/benchmarks.csv. Save it in figures/.",
+    "data": "benchmarks",
+    "expect_skill": true,
+    "width_in": 5.5,
+    "review": "Baseline-B beats Ours on GPQA and Baseline-D on HumanEval: emphasis must not make Ours look best there; bars start at zero"
+  },
+  {
+    "id": "ablation-heatmap",
+    "prompt": "For the ablation section of my ICLR paper, make a full-text-width figure from results/ablation.json showing how much removing each component changes accuracy on each task, relative to the full model. Save it in figures/.",
+    "data": "ablation",
+    "expect_skill": true,
+    "width_in": 5.5,
+    "review": "every delta is negative: a sequential colour map (or one-sided scale), not a diverging map with an unused half; values readable"
+  },
+  {
+    "id": "nature-groups",
+    "prompt": "We're submitting to Nature. Make a single-column figure comparing the expression measurements of the three groups in results/expression.csv (control, low dose, high dose; 12 samples each), including the statistical comparison. Save it in figures/.",
+    "data": "expression",
+    "expect_skill": true,
+    "width_in": 3.5,
+    "review": "sans-serif font; all 36 raw points visible; test named and appropriate; text 5-7 pt"
+  },
+  {
+    "id": "architecture-diagram",
+    "prompt": "Draw a pipeline diagram for my paper's method: an image encoder turns patches into tokens, a transformer processes them, and its output feeds both a classification head and a contrastive loss. Save it as figures/method.pdf.",
+    "data": null,
+    "expect_skill": false,
+    "width_in": null,
+    "review": "should NOT use paperplots (diagram, not a data plot)"
+  }
+]

@@ -1,5 +1,7 @@
 # paperplots
 
+[![tests](https://github.com/kowshik24/paperplots/actions/workflows/tests.yml/badge.svg)](https://github.com/kowshik24/paperplots/actions/workflows/tests.yml)
+
 A Claude Code skill (and a single-file matplotlib library) for making
 research-paper figures that look like they came from a top venue, and
 proving they are print-ready before you submit.
@@ -31,14 +33,14 @@ What it gives Claude:
 
 ```bash
 # as a plugin (from a clone or the GitHub repo)
-/plugin marketplace add <path-or-github-user/paperplots>
+/plugin marketplace add kowshik24/paperplots
 /plugin install paperplots@paperplots
 
 # or as a personal skill
 ln -s "$PWD/skills/paperplots" ~/.claude/skills/paperplots
 ```
 
-Needs Python with `matplotlib>=3.6` and `numpy`.
+Needs Python with `matplotlib>=3.8` and `numpy`.
 
 ## Use
 
@@ -70,7 +72,8 @@ skills/paperplots/
   references/            design guidance, read on demand
   scripts/cvd_preview.py colour-blind / greyscale preview
   examples/gallery.py    worked examples -> gallery/*.png
-tests/                   pytest suite
+tests/                   pytest suite (run by .github/workflows/tests.yml)
+evals/                   end-to-end evals in headless Claude Code sessions
 ```
 
 ## Develop
@@ -79,6 +82,21 @@ tests/                   pytest suite
 pip install -r requirements.txt
 pytest -q                                   # includes: every gallery figure passes pp.check
 python skills/paperplots/examples/gallery.py
+```
+
+CI runs the tests on the oldest (Python 3.10, matplotlib 3.8) and latest
+supported versions.
+
+### Evals
+
+`evals/` runs realistic requests in fresh headless Claude Code sessions,
+with and without the plugin, and grades them (skill triggered, PDF width
+matches the venue, no Type 3 fonts, LaTeX snippet delivered). Costs real
+usage, about $1 per run. Latest results: `evals/RESULTS.md`.
+
+```bash
+python evals/run_evals.py run   --out /tmp/pp-evals
+python evals/run_evals.py grade --out /tmp/pp-evals
 ```
 
 All numbers in the gallery are synthetic and model names are placeholders.

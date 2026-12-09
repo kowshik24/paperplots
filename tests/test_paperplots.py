@@ -93,3 +93,17 @@ def test_mplstyle_matches_set_style():
     assert len(got) > 40
     for k, v in got.items():
         assert want[k] == v, k
+
+
+def test_heatmap_negative_values_use_true_minus():
+    pp.set_style("neurips")
+    fig, ax = plt.subplots()
+    pp.annotated_heatmap(ax, np.array([[-3.1, 2.0]]), ["r"], ["a", "b"])
+    cells = sorted(t.get_text() for t in ax.texts)
+    assert cells == ["+2.0", "−3.1"]          # U+2212, as on the axes
+
+
+def test_journal_text_not_at_the_5pt_floor():
+    pp.set_style("nature")
+    assert (mpl.rcParams["axes.labelsize"], mpl.rcParams["legend.fontsize"],
+            mpl.rcParams["xtick.labelsize"]) == (7, 6, 6)

@@ -108,3 +108,12 @@ def test_second_choice_font_is_not_a_fallback():
     mpl.rcParams["font.serif"] = ["No Such Font", "STIXGeneral", "DejaVu Serif"]
     fig, _ = _clean()
     assert pp.check(fig) == []
+
+
+def test_arrow_to_a_point_is_not_text_on_data():
+    fig, ax = _clean()
+    ax.plot([0, 2], [3, 3])          # another series runs between label and point
+    # the leader line crosses it; the text itself sits in empty space
+    ax.annotate("note", xy=(1.5, 2.25), xytext=(0.2, 3.8),
+                arrowprops=dict(arrowstyle="-", lw=0.6))
+    assert pp.check(fig) == []
