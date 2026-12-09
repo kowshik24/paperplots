@@ -57,17 +57,19 @@ def stacked_bar(fig):
 @recipe("Horizontal bar / leaderboard", aspect=0.8)
 def horizontal_bar(fig):
     ax = fig.subplots()
+    # Bars need a true zero: use them for ratio metrics (accuracy, pass@1).
+    # Elo has no meaningful zero, so it belongs in a dot + CI plot (s08).
     names = ["Ours", "Base-F", "Base-E", "Base-D", "Base-C", "Base-B", "Base-A"]
-    vals = np.array([1234, 1219, 1201, 1188, 1160, 1142, 1121])
+    vals = np.array([71.4, 68.9, 66.0, 61.7, 57.2, 52.8, 47.5])
     order = np.argsort(vals)                    # best at the top
     y = np.arange(len(vals))
     colors = [pp.FOCAL if names[i] == "Ours" else pp.BENCHMARK[2] for i in order]
-    bars = ax.barh(y, vals[order] - 1100, left=1100, color=colors, height=0.62)
-    ax.bar_label(bars, labels=[str(v) for v in vals[order]], padding=2,
+    bars = ax.barh(y, vals[order], color=colors, height=0.62)
+    ax.bar_label(bars, labels=[f"{v:.1f}" for v in vals[order]], padding=2,
                  fontsize=plt.rcParams["xtick.labelsize"])
     ax.set_yticks(y, [names[i] for i in order])
-    ax.set_xlim(1100, 1260)
-    ax.set_xlabel("Elo rating (bars from 1100)")
+    ax.set_xlim(0, 80)
+    ax.set_xlabel("HumanEval pass@1 (%)")
     ax.tick_params(axis="y", length=0)
 
 
@@ -94,17 +96,22 @@ def diverging_bar(fig):
 @recipe("Lollipop", aspect=0.8)
 def lollipop(fig):
     ax = fig.subplots()
-    names = ["Ours", "Base-A", "Base-B", "Base-C", "Base-D", "Base-E"]
-    vals = np.array([81.3, 77.9, 76.2, 74.8, 70.1, 66.5])
-    y = np.arange(len(vals))[::-1]
+    # A stem is a length, so it needs a true zero, like a bar. Plot the gain
+    # over a shared base model: zero means "no change" and signs stay honest.
+    names = ["Ours", "Method-A", "Method-B", "Method-C", "Method-D", "Method-E"]
+    gain = np.array([6.8, 4.1, 3.2, 1.5, -0.6, -2.3])
+    y = np.arange(len(gain))[::-1]
     c = [pp.FOCAL if n == "Ours" else pp.NEUTRAL for n in names]
-    ax.hlines(y, 60, vals, color=c, lw=1.2)
-    ax.scatter(vals, y, color=c, s=22, zorder=3)
-    for v, yi in zip(vals, y):
-        ax.text(v + 0.8, yi, f"{v:.1f}", va="center", fontsize=plt.rcParams["xtick.labelsize"])
+    ax.axvline(0, color=pp.TEXT, lw=0.7)
+    ax.hlines(y, 0, gain, color=c, lw=1.2)
+    ax.scatter(gain, y, color=c, s=22, zorder=3)
+    fs = plt.rcParams["xtick.labelsize"]
+    for v, yi in zip(gain, y):
+        ax.text(v + (0.35 if v >= 0 else -0.35), yi, f"{v:+.1f}".replace("-", "\u2212"),
+                va="center", ha="left" if v >= 0 else "right", fontsize=fs)
     ax.set_yticks(y, names)
-    ax.set_xlim(60, 86)
-    ax.set_xlabel("Accuracy (%), axis from 60")
+    ax.set_xlim(-4.5, 8.5)
+    ax.set_xlabel("Gain over base model (accuracy points)")
     ax.tick_params(axis="y", length=0)
     ax.spines["left"].set_visible(False)
 
@@ -134,6 +141,7 @@ def dumbbell(fig):
     before = [52.1, 58.3, 47.9, 66.2, 61.0, 55.4]
     after = [63.4, 66.0, 59.1, 68.0, 60.2, 63.9]
     pp.dumbbell(ax, names, before, after, labels=("Base", "Fine-tuned"))
+    ax.xaxis.set_major_locator(plt.MultipleLocator(5))   # no 47.5, 52.5 ticks
     ax.set_xlabel("Accuracy (%)")
     ax.legend(ncols=2, loc="lower left", bbox_to_anchor=(0, 1), handletextpad=0.2)
 

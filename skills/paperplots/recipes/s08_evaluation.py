@@ -118,13 +118,16 @@ def performance_profile(fig):
                            [pp.NEUTRAL, "#E69F00", pp.FOCAL], ["--", "-.", "-"]):
         ax.step(taus, r, where="post", color=c, ls=ls, label=n)
     ax.set_xscale("log")
+    ax.set_xticks([1, 2, 4, 8], ["1", "2", "4", "8"])
+    ax.xaxis.set_minor_formatter(plt.NullFormatter())
+    ax.set_xlim(1, 10)
     ax.set_ylim(0, 1.02)
-    ax.set_xlabel(r"Within $\tau\times$ best cost")
+    ax.set_xlabel(r"Within $\tau\times$ best cost (log scale)")
     ax.set_ylabel("Fraction of problems solved")
     ax.legend(loc="lower right")
 
 
-@recipe("Critical difference diagram", width="full", aspect=0.3)
+@recipe("Critical difference diagram", width="full", aspect=0.34)
 def critical_difference(fig):
     ax = fig.subplots()
     names = ["Ours", "Base-A", "Base-B", "Base-C", "Base-D", "Base-E"]
@@ -143,23 +146,26 @@ def critical_difference(fig):
     ax.xaxis.set_label_position("top")
     order = np.argsort(ranks)
     fs = plt.rcParams["legend.fontsize"]
+    # bars joining methods not significantly different (Nemenyi), stacked
+    # just under the axis; the label rows start below the last bar
+    cliques = []
+    for a in range(k):
+        grp = [order[b] for b in range(a, k) if ranks[order[b]] - ranks[order[a]] < cd]
+        if len(grp) > 1 and not any(set(grp) <= set(c) for c in cliques):
+            cliques.append(grp)
+    for j, grp in enumerate(cliques):
+        yb = 0.9 - 0.065 * j
+        ax.plot([ranks[grp[0]] - 0.03, ranks[grp[-1]] + 0.03], [yb, yb], color=pp.TEXT, lw=2.2,
+                solid_capstyle="butt", zorder=3)
+    top = 0.9 - 0.065 * len(cliques) - 0.05
     for pos, i in enumerate(order):                # best half right, rest left
         right = pos < (k + 1) // 2
-        y = 0.75 - 0.2 * (pos if right else pos - (k + 1) // 2)
+        y = top - 0.16 * (pos if right else pos - (k + 1) // 2)
         x_end = 0.75 if right else k + 0.25
         c = pp.FOCAL if names[i] == "Ours" else pp.TEXT
         ax.plot([ranks[i], ranks[i], x_end], [1, y, y], color=c, lw=0.7)
         ax.text(x_end + (-0.04 if right else 0.04), y, f"{names[i]} ({ranks[i]:.2f})",
                 ha="left" if right else "right", va="center", color=c, fontsize=fs)
-    # bars joining methods not significantly different (Nemenyi)
-    cliques, yb = [], 0.88
-    for a in range(k):
-        grp = [order[b] for b in range(a, k) if ranks[order[b]] - ranks[order[a]] < cd]
-        if len(grp) > 1 and not any(set(grp) <= set(c) for c in cliques):
-            cliques.append(grp)
-            ax.plot([ranks[grp[0]] - 0.03, ranks[grp[-1]] + 0.03], [yb, yb], color=pp.TEXT, lw=2.2,
-                    solid_capstyle="butt")
-            yb -= 0.06
     ax.plot([k, k - cd], [0.06, 0.06], color=pp.TEXT, lw=0.8, marker="|", ms=4)
     ax.text(k - cd / 2, 0.1, f"CD = {cd:.2f}", ha="center", va="bottom", fontsize=fs)
 

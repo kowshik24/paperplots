@@ -11,7 +11,7 @@ def scatter(fig):
     ax = fig.subplots()
     rng = np.random.default_rng(0)
     x = rng.uniform(0, 1, 150)
-    y = 0.6 * x + rng.normal(0, 0.12, 150)
+    y = np.clip(0.15 + 0.6 * x + rng.normal(0, 0.1, 150), 0, 1)   # accuracy lives in [0, 1]
     ax.scatter(x, y, s=8, color=pp.FOCAL, alpha=0.7, lw=0)
     ax.set_xlabel("Retrieval recall")
     ax.set_ylabel("Answer accuracy")
@@ -86,9 +86,9 @@ def pareto(fig):
     ours_lat = np.array([6, 12, 22, 40])
     ours_acc = np.array([67, 71.5, 74, 75.5])
     ax.scatter(lat, acc, s=12, color=pp.NEUTRAL, lw=0, label="Baselines")
-    idx = pp.pareto_front(np.r_[lat, ours_lat], np.r_[acc, ours_acc])
-    fx, fy = np.r_[lat, ours_lat][idx], np.r_[acc, ours_acc][idx]
-    ax.step(fx, fy, where="post", color=pp.TEXT, lw=0.7, ls="--", label="Frontier")
+    idx = pp.pareto_front(lat, acc)               # the frontier Ours has to beat
+    ax.step(lat[idx], acc[idx], where="post", color=pp.NEUTRAL, lw=0.8, ls="--",
+            label="Baseline frontier")
     ax.plot(ours_lat, ours_acc, "o-", color=pp.FOCAL, ms=4, label="Ours")
     ax.set_xlabel("Latency (ms)")
     ax.set_ylabel("Accuracy (%)")
@@ -100,9 +100,9 @@ def pareto(fig):
 @recipe("Labelled scatter (names beside dots)", aspect=0.8)
 def labelled_scatter(fig):
     ax = fig.subplots()
-    pts = {"GPT-ish": (62, 71), "Llama-ish": (55, 60), "Mistral-ish": (58, 52),
-           "Qwen-ish": (68, 64), "Ours": (73, 75), "Phi-ish": (49, 57)}
-    offs = {"Mistral-ish": (4, -6), "Phi-ish": (4, -6)}
+    pts = {"Model-A": (62, 71), "Model-B": (55, 60), "Model-C": (58, 52),
+           "Model-D": (68, 64), "Ours": (73, 75), "Model-E": (49, 57)}
+    offs = {"Model-C": (4, -6), "Model-E": (4, -6)}
     for n, (x, y) in pts.items():
         c = pp.FOCAL if n == "Ours" else pp.TEXT
         ax.scatter(x, y, s=16, color=c, zorder=3)

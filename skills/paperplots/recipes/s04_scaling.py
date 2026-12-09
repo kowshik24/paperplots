@@ -8,7 +8,8 @@ from _registry import recipe
 
 def _plain_log_y(ax, ticks):
     """Log y with readable plain ticks (a narrow range has no decade ticks)."""
-    ax.set_yticks(ticks, [f"{t:g}" for t in ticks])
+    digits = max(len(f"{t:g}".partition(".")[2]) for t in ticks)
+    ax.set_yticks(ticks, [f"{t:.{digits}f}" for t in ticks])   # 1.0 not 1 next to 1.2
     ax.yaxis.set_minor_formatter(plt.NullFormatter())
 
 
@@ -95,7 +96,7 @@ def extrapolation(fig):
     ax.text(0.97, 0.92, "extrapolated", transform=ax.transAxes, ha="right",
             color=pp.NEUTRAL, fontsize=plt.rcParams["legend.fontsize"])
     ax.set_xscale("log")
-    ax.set_xlim(xx.min(), xx.max())
+    ax.set_xlim(xx.min() / 1.25, xx.max())        # first run not on the spine
     pp.k_axis(ax, "x")
     ax.set_xlabel("Parameters")
     ax.set_ylabel("Loss")

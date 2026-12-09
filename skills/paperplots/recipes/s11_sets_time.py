@@ -13,7 +13,7 @@ from _registry import recipe
 def timeline(fig):
     ax = fig.subplots()
     events = [(2017.5, "Transformer"), (2018.8, "BERT"), (2019.1, "GPT-2"),
-              (2020.4, "GPT-3"), (2021.9, "Chinchilla"), (2022.9, "ChatGPT"),
+              (2020.4, "GPT-3"), (2022.2, "Chinchilla"), (2022.9, "ChatGPT"),
               (2023.2, "LLaMA"), (2024.4, "Ours")]
     ax.axhline(0, color=pp.TEXT, lw=0.8, zorder=1)
     fs = plt.rcParams["legend.fontsize"]
@@ -29,8 +29,10 @@ def timeline(fig):
     ax.set_xlim(2017, 2025)
     ax.set_xticks(range(2017, 2026))
     ax.yaxis.set_visible(False)
-    ax.spines[["left", "bottom"]].set_visible(False)
-    ax.tick_params(axis="x", length=0)
+    ax.spines["left"].set_visible(False)
+    # year ticks on the time line itself, so each event reads off a year
+    ax.vlines(range(2017, 2026), -0.07, 0.07, color=pp.TEXT, lw=0.8, zorder=1)
+    ax.spines["bottom"].set_color(pp.GRID)
 
 
 @recipe("Venn diagram (2-3 sets)", aspect=1.0)

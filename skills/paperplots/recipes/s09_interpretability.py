@@ -58,11 +58,12 @@ def grad_cam(fig):
     _image_axes(axes)
 
 
-@recipe("Token highlight (importance per word)", width="full", aspect=0.2)
+@recipe("Token highlight (importance per word)", width="full", aspect=0.13)
 def token_highlight(fig):
     ax = fig.subplots()
     toks = "The film was not bad at all , in fact the acting was superb".split()
-    w = np.array([0, .1, 0, .7, -.6, .1, .3, 0, 0, .2, 0, .1, .3, 0, .9])
+    w = np.array([0, .1, 0, .7, -.6, .1, .3, 0, 0, .2, 0, .1, 0, .9])
+    assert len(w) == len(toks)
     norm = plt.Normalize(-1, 1)
     cmap = plt.get_cmap("RdBu_r")
     r = fig.canvas.get_renderer()

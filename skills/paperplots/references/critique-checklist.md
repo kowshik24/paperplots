@@ -12,7 +12,8 @@ Fix, re-render, look again (at most 3 rounds; then report what is left).
 - [ ] Is the title / caption first sentence a takeaway, not "X vs Y"?
 
 ## Honesty
-- [ ] Bars start at zero or at a stated reference.
+- [ ] Bars and lollipop stems start at zero or at a stated reference (a
+      length must mean something; Elo and other interval scales get dots).
 - [ ] Bold / colour emphasis never makes a losing number look best.
 - [ ] Every band or error bar is explained (std / SEM / CI, n seeds).
 - [ ] Axis ranges are not cropped to exaggerate a gap (dots and lines may
@@ -22,6 +23,9 @@ Fix, re-render, look again (at most 3 rounds; then report what is left).
 ## Readability
 - [ ] Every axis has a label with units; ticks are round numbers (k/M/B,
       not 1e9 offsets).
+- [ ] Numbers printed on the figure carry only the digits their uncertainty
+      supports: a fitted exponent from 6 points gets 2 significant figures
+      (−0.049), not 4; P values 2 significant figures.
 - [ ] The direction of "better" is clear (↑/↓ cue or caption).
 - [ ] Series are distinguishable without colour (line style, marker,
       direct label). Run `scripts/cvd_preview.py` on the PNG and check

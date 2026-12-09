@@ -1,6 +1,7 @@
 """Every recipe in the catalog runs and passes pp.check: they are what the
 skill copies from, so they must be clean."""
-import importlib.util
+import builtins
+import functools
 import sys
 
 import matplotlib.pyplot as plt
@@ -12,6 +13,11 @@ sys.path.insert(0, str(SKILL / "recipes"))
 import render  # noqa: E402
 
 RECIPES = render.load()
+
+# zip() in recipe code must never drop data silently: a label list one short
+# shifts every value after it (it happened: 15 weights for 14 tokens).
+for _m in {r["fn"].__module__ for r in RECIPES.values()}:
+    sys.modules[_m].zip = functools.partial(builtins.zip, strict=True)
 
 
 @pytest.mark.parametrize("key", list(RECIPES))

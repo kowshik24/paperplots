@@ -101,13 +101,17 @@ def loss_surface_3d(fig):
 def parallel_coords(fig):
     ax = fig.subplots()
     rng = np.random.default_rng(3)
-    dims = ["log10 LR", "Batch", "Dropout", "Warmup", "Val. acc."]
+    dims = ["Learning rate", "Batch size", "Dropout", "Warmup steps", "Val. acc. (%)"]
     n = 40
     D = np.c_[rng.uniform(-5, -2, n), rng.choice([32, 64, 128, 256], n),
               rng.uniform(0, 0.5, n), rng.uniform(0, 2000, n)]
     acc = 70 - 8 * (D[:, 0] + 3.5) ** 2 - 15 * (D[:, 2] - 0.15) ** 2 + rng.normal(0, 1, n)
-    D = np.c_[D, acc]
-    lo, hi = D.min(0), D.max(0)
+    D = np.c_[D[:, 0], np.log2(D[:, 1]), D[:, 2:], acc]
+    # axes span the search space (not the observed min/max) with round ends
+    lo = np.array([-5, 5, 0, 0, np.floor(acc.min() / 5) * 5])
+    hi = np.array([-2, 8, 0.5, 2000, np.ceil(acc.max() / 5) * 5])
+    ends = [("$10^{-5}$", "$10^{-2}$"), ("32", "256"), ("0", "0.5"), ("0", "2k"),
+            (f"{lo[4]:.0f}", f"{hi[4]:.0f}")]
     N = (D - lo) / (hi - lo)
     order = np.argsort(acc)
     top = acc >= np.sort(acc)[-5]
@@ -117,8 +121,7 @@ def parallel_coords(fig):
     for k in range(len(dims)):
         ax.axvline(k, color=pp.TEXT, lw=0.6)
         for v, va in ((0, "top"), (1, "bottom")):
-            val = lo[k] if v == 0 else hi[k]
-            ax.annotate(f"{val:.3g}".replace("-", "−"), (k, v), xytext=(0, -3 if v == 0 else 3),
+            ax.annotate(ends[k][v], (k, v), xytext=(0, -3 if v == 0 else 3),
                         textcoords="offset points", ha="center", va=va,
                         fontsize=plt.rcParams["xtick.labelsize"], color=pp.NEUTRAL)
     ax.set_xticks(range(len(dims)), dims)

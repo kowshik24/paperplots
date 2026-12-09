@@ -31,6 +31,14 @@ def forest(fig):
     ax.tick_params(axis="y", length=0)
     ax.spines["left"].set_visible(False)
     ax.set_xlabel("Hazard ratio (95 % CI, log); < 1 favours treatment")
+    # the numbers, right of the plot, as every forest plot in a journal prints them
+    fs = plt.rcParams["legend.fontsize"]
+    tr = ax.get_yaxis_transform()                # x in axes fraction, y in data
+    ax.text(1.03, len(studies) + 0.45, "HR [95 % CI]", transform=tr, fontsize=fs,
+            va="center", weight="bold")
+    for yi, e, l, h in zip(list(y) + [0], list(est) + [pooled], list(lo) + [plo], list(hi) + [phi]):
+        ax.text(1.03, yi, f"{e:.2f} [{l:.2f}, {h:.2f}]", transform=tr, va="center", fontsize=fs,
+                color=pp.FOCAL if yi == 0 else pp.TEXT)
 
 
 @recipe("Kaplan-Meier survival curve")
@@ -140,7 +148,7 @@ def phase_diagram(fig):
     ax.contourf(wd, frac, regime, levels=[-0.5, 0.5, 1.5, 2.5, 3.5],
                 colors=cols)
     ax.contour(wd, frac, regime, levels=[0.5, 1.5, 2.5], colors="white", linewidths=1)
-    for (x, y), n, c in zip([(3e-3, 0.17), (3e-4, 0.6), (1e-1, 0.62), (0.65, 0.5)], names, cols):
+    for (x, y), n, c in zip([(3e-3, 0.17), (1.1e-3, 0.6), (1e-1, 0.62), (0.65, 0.5)], names, cols):
         ax.text(x, y, n, ha="center", va="center", color=pp._ink(c),
                 fontsize=plt.rcParams["legend.fontsize"], rotation=90 if n == "Confusion" else 0)
     ax.set_xscale("log")
@@ -199,6 +207,15 @@ def ternary(fig):
     x, y = to_xy(mix[:, 0], mix[:, 1], mix[:, 2])
     sc = ax.scatter(x, y, c=score, cmap="viridis", s=12, lw=0, zorder=3)
     fs = plt.rcParams["legend.fontsize"]
+    # tick labels on each edge: the fraction of the corner the edge runs towards
+    for v in (0.2, 0.4, 0.6, 0.8):
+        lab = f"{v:.1f}"
+        ax.text(*to_xy(1 - v, v, 0), lab, ha="center", va="top", fontsize=6,
+                color=pp.NEUTRAL, transform=ax.transData).set_y(-0.025)     # Code
+        bx, by = to_xy(0, 1 - v, v)
+        ax.text(bx + 0.025, by, lab, ha="left", va="center", fontsize=6, color=pp.NEUTRAL)   # Math
+        lx, ly = to_xy(v, 0, 1 - v)
+        ax.text(lx - 0.025, ly, lab, ha="right", va="center", fontsize=6, color=pp.NEUTRAL)  # Web
     ax.text(-0.03, -0.04, "Web", ha="right", va="top", fontsize=fs)
     ax.text(1.03, -0.04, "Code", ha="left", va="top", fontsize=fs)
     ax.text(0.5, h + 0.04, "Math", ha="center", va="bottom", fontsize=fs)
@@ -237,18 +254,52 @@ def quiver(fig):
     cb.outline.set_visible(False)
 
 
-@recipe("Choropleth map", width="full", aspect=0.5, needs=("geopandas",))
+# Tile-grid map: one equal square per US state (row, column). Equal tiles stop
+# large, sparse states from dominating; real boundaries need geopandas
+# (gdf.plot(column=..., cmap=..., scheme="quantiles", k=5)) with the same
+# classes and colours.
+STATE_TILES = {
+    "AK": (0, 0), "ME": (0, 11), "WI": (1, 6), "VT": (1, 10), "NH": (1, 11),
+    "WA": (2, 1), "ID": (2, 2), "MT": (2, 3), "ND": (2, 4), "MN": (2, 5), "IL": (2, 6),
+    "MI": (2, 7), "NY": (2, 9), "MA": (2, 10),
+    "OR": (3, 1), "NV": (3, 2), "WY": (3, 3), "SD": (3, 4), "IA": (3, 5), "IN": (3, 6),
+    "OH": (3, 7), "PA": (3, 8), "NJ": (3, 9), "CT": (3, 10), "RI": (3, 11),
+    "CA": (4, 1), "UT": (4, 2), "CO": (4, 3), "NE": (4, 4), "MO": (4, 5), "KY": (4, 6),
+    "WV": (4, 7), "VA": (4, 8), "MD": (4, 9), "DE": (4, 10),
+    "AZ": (5, 2), "NM": (5, 3), "KS": (5, 4), "AR": (5, 5), "TN": (5, 6), "NC": (5, 7),
+    "SC": (5, 8), "DC": (5, 9),
+    "OK": (6, 4), "LA": (6, 5), "MS": (6, 6), "AL": (6, 7), "GA": (6, 8),
+    "HI": (7, 0), "TX": (7, 4), "FL": (7, 9),
+}
+
+
+@recipe("Choropleth (tile-grid map)", aspect=0.78)
 def choropleth(fig):
-    # Needs geopandas and a shapefile, e.g. Natural Earth admin-0 countries
-    # (naturalearthdata.com). Point SHAPES at your copy.
-    import geopandas as gpd
-    SHAPES = "ne_110m_admin_0_countries.shp"
-    world = gpd.read_file(SHAPES)
+    import matplotlib.colors as mcolors
     ax = fig.subplots()
-    world.plot(column="POP_EST", ax=ax, cmap="Blues", scheme="quantiles", k=5,
-               legend=True, edgecolor="white", linewidth=0.2,
-               legend_kwds=dict(loc="lower left", frameon=False, title="Population"))
-    ax.set_axis_off()
+    rng = np.random.default_rng(4)
+    vals = {st: float(np.clip(28 + 4 * c - 1.5 * r + rng.normal(0, 4), 10, 70))
+            for st, (r, c) in STATE_TILES.items()}
+    edges = np.quantile(list(vals.values()), np.linspace(0, 1, 6))   # 5 quantile classes
+    cmap = plt.get_cmap("Blues")
+    colors = [cmap(x) for x in np.linspace(0.18, 0.9, 5)]
+    for st, (r, c) in STATE_TILES.items():
+        k = min(np.searchsorted(edges, vals[st], side="right") - 1, 4)
+        ax.add_patch(plt.Rectangle((c, -r), 0.92, 0.92, color=colors[k], lw=0))
+        dark = sum(mcolors.to_rgb(colors[k])) < 1.6
+        ax.text(c + 0.46, -r + 0.46, st, ha="center", va="center", fontsize=6,
+                color="white" if dark else pp.TEXT)
+    ax.set_xlim(-0.2, 12.1)
+    ax.set_ylim(-7.3, 1.25)
+    ax.set_aspect("equal")
+    ax.axis("off")
+    # Legend as a classed strip with the class edges, top left (empty sea).
+    for k, col in enumerate(colors):
+        ax.add_patch(plt.Rectangle((1.6 + k * 0.85, 0.15), 0.85, 0.3, color=col, lw=0))
+    for k, e in enumerate(edges):
+        ax.text(1.6 + k * 0.85, 0.05, f"{e:.0f}", ha="center", va="top", fontsize=6, color=pp.TEXT)
+    ax.text(1.6, 0.6, "Adults using an AI assistant weekly (%), quintiles", fontsize=6,
+            color=pp.TEXT, va="bottom")
 
 
 @recipe("Ratio panel (HEP style: data / prediction)", aspect=1.0)

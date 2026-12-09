@@ -43,19 +43,42 @@ def build(r):
     return fig
 
 
-def contact_sheet(section, pngs, out):
-    n = len(pngs)
-    cols = 4
-    rows = -(-n // cols)
-    fig, axes = plt.subplots(rows, cols, figsize=(cols * 3.4, rows * 2.9),
-                             layout="constrained", squeeze=False)
-    for ax in axes.flat:
-        ax.axis("off")
-    for ax, (title, png) in zip(axes.flat, pngs):
-        ax.imshow(plt.imread(png))
-        ax.set_title(title, fontsize=9, loc="center")
-    fig.suptitle(section, fontsize=11)
-    fig.savefig(out, dpi=110)
+def contact_sheet(section, tiles, out):
+    """Tiles at their printed size on a page as wide as the venue's text:
+    full-width figures take a row, half-width ones sit two to a row."""
+    full, half = pp.VENUES[VENUE]["full"], pp.VENUES[VENUE]["half"]
+    gap, title_h, margin = full - 2 * half, 0.22, 0.3
+    rows, pending = [], []
+    for title, png, width in tiles:
+        if width == "full":
+            rows.append([(title, png, full)])
+        else:
+            pending.append((title, png, half))
+            if len(pending) == 2:
+                rows.append(pending)
+                pending = []
+    if pending:
+        rows.append(pending)
+    imgs = {png: plt.imread(png) for row in rows for _, png, _ in row}
+    heights = [max(w * imgs[png].shape[0] / imgs[png].shape[1] for _, png, w in row) + title_h
+               for row in rows]
+    W, H = full + 2 * margin, sum(heights) + 2 * margin + 0.3
+    fig = plt.figure(figsize=(W, H), layout="none")
+    fig.text(0.5, 1 - 0.2 / H, section, ha="center", va="top", fontsize=10, weight="bold")
+    y = H - margin - 0.3
+    for row, rh in zip(rows, heights):
+        x = margin
+        for title, png, w in row:
+            img = imgs[png]
+            h = w * img.shape[0] / img.shape[1]
+            ax = fig.add_axes([x / W, (y - title_h - h) / H, w / W, h / H])
+            ax.imshow(img, interpolation="lanczos")
+            ax.axis("off")
+            fig.text((x + w / 2) / W, (y - 0.04) / H, title, ha="center", va="top",
+                     fontsize=7, color="#555555")
+            x += w + gap
+        y -= rh
+    fig.savefig(out, dpi=130)       # 6 pt text stays legible; no palette tricks (they shift colours)
     plt.close(fig)
 
 
@@ -79,7 +102,7 @@ def main(sections):
         issues = pp.save(fig, str(stem))
         plt.close(fig)
         by_section.setdefault(r["section"], []).append(
-            (r["title"] + (" [!]" if issues else ""), f"{stem}.png"))
+            (r["title"] + (" [!]" if issues else ""), f"{stem}.png", r["width"]))
     for sec, pngs in by_section.items():
         contact_sheet(sec, pngs, catdir / f"{sec}.png")
         print("wrote", catdir / f"{sec}.png")

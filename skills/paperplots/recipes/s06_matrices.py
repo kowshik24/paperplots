@@ -18,7 +18,7 @@ def heatmap(fig):
     ax = fig.subplots()
     M = np.array([[71.2, 68.0, 64.1, 60.3], [73.5, 70.2, 66.0, 61.1],
                   [74.1, 72.8, 69.4, 63.0]])
-    im, cb = pp.annotated_heatmap(ax, M, ["1B", "7B", "13B"], ["0", "1k", "4k", "16k"],
+    im, cb = pp.annotated_heatmap(ax, M, ["1B", "7B", "13B"], ["2k", "4k", "8k", "16k"],
                               cmap="Blues", center=None, fmt="{:.1f}")
     ax.set_xlabel("Context length")
     ax.set_ylabel("Model size")
@@ -141,8 +141,8 @@ def similarity(fig):
     S = np.exp(-np.abs(i - j) / 6) * (0.75 + 0.25 * ((i > 16) == (j > 16)))
     np.fill_diagonal(S, 1)
     im = ax.imshow(S, cmap="magma", vmin=0, vmax=1, origin="lower")
-    ax.set_xticks([0, 8, 16, 23], ["1", "9", "17", "24"])
-    ax.set_yticks([0, 8, 16, 23], ["1", "9", "17", "24"])
+    ax.set_xticks([0, 5, 11, 17, 23], ["1", "6", "12", "18", "24"])
+    ax.set_yticks([0, 5, 11, 17, 23], ["1", "6", "12", "18", "24"])
     ax.set_xlabel("Layer (model A)")
     ax.set_ylabel("Layer (model B)")
     ax.spines[:].set_visible(False)

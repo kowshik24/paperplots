@@ -43,11 +43,13 @@ def log_histogram(fig):
 def density_kde(fig):
     ax = fig.subplots()
     grid = np.linspace(0.3, 1.0, 300)
+    top = 0
     for d, n, c in zip(_three(), GROUPS, [pp.NEUTRAL, "#E69F00", pp.FOCAL]):
         y = pp.kde(d, grid)
+        top = max(top, y.max())
         ax.fill_between(grid, y, color=c, alpha=0.25, lw=0)
         ax.plot(grid, y, color=c, lw=1.2, label=n)
-    ax.set_ylim(0, 9.5)
+    ax.set_ylim(0, top * 1.06)            # legend sits above: no headroom needed
     ax.legend(ncols=3, loc="lower left", bbox_to_anchor=(0, 1))
     ax.set_xlabel("Score")
     ax.set_ylabel("Density")
@@ -116,7 +118,7 @@ def raincloud(fig):
 @recipe("Ridgeline (densities over layers)", aspect=1.0)
 def ridgeline(fig):
     ax = fig.subplots()
-    grid = np.linspace(-4, 6, 300)
+    grid = np.linspace(-4, 9, 400)        # wide enough that no density is cut off
     rng = np.random.default_rng(3)
     layers = [0, 4, 8, 12, 16, 20, 24]
     colors = pp.sequential(len(layers), "Blues")
@@ -126,10 +128,12 @@ def ridgeline(fig):
         y = pp.kde(x, grid)
         y = 1.6 * y / y.max()
         base = -k * step
+        y = np.where(y > 0.03, y, np.nan)    # no hairline along the empty tails
         ax.fill_between(grid, base, base + y, color=c, lw=0, zorder=2 * k)
         ax.plot(grid, base + y, color="white", lw=0.8, zorder=2 * k + 1)
     ax.set_yticks([-k * step for k in range(len(layers))], [f"L{L}" for L in layers])
     ax.set_ylim(-(len(layers) - 1) * step - 0.1, 1.8)
+    ax.set_xlim(-3.5, 9.5)
     ax.set_xlabel("Activation value")
     ax.tick_params(axis="y", length=0)
     ax.spines["left"].set_visible(False)
@@ -146,12 +150,16 @@ def ecdf(fig):
         ax.plot(p95, 0.95, "o", color=c, ms=3)
     ax.axhline(0.95, color=pp.GRID, lw=0.6, zorder=0)
     ax.set_xscale("log")
-    ax.set_xlabel("Latency (ms, log)")
+    ticks = [20, 50, 100, 200, 500]          # a log axis needs several labelled ticks
+    ax.set_xticks(ticks, [str(t) for t in ticks])
+    ax.xaxis.set_minor_formatter(plt.NullFormatter())
+    ax.set_xlabel("Latency (ms, log scale)")
     ax.set_ylabel("Fraction of requests")
+    ax.set_ylim(0, 1.01)
     ax.legend(loc="lower right")
-    ax.annotate("p95 (dots)", (0.01, 0.95), xycoords=("axes fraction", "data"),
-                xytext=(0, 2), textcoords="offset points", va="bottom",
-                fontsize=plt.rcParams["legend.fontsize"])
+    ax.annotate("dots = 95th percentile", (0.02, 0.95), xycoords=("axes fraction", "data"),
+                xytext=(0, -3), textcoords="offset points", va="top",
+                fontsize=plt.rcParams["legend.fontsize"], color=pp.NEUTRAL)
 
 
 @recipe("Q-Q plot", aspect=0.9)

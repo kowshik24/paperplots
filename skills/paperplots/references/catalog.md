@@ -21,9 +21,9 @@ another venue change `pp.set_style(...)` and `pp.figsize(...)` only.
 | Bar chart | `bar_chart` | one number per method; bars start at 0; ours in `FOCAL`, others grey; values on bars |
 | Grouped bar | `grouped_bar` | methods × benchmarks; `pp.grouped_bars(focal=)`: ours hatched, best per group bold even when it is a baseline |
 | Stacked bar | `stacked_bar` | parts of a total (error types); one hue family, values inside only where the segment fits, legend in one row above |
-| Horizontal bar / leaderboard | `horizontal_bar` | long names or rankings; sort, best on top; if the axis does not start at 0 say so in the label |
+| Horizontal bar / leaderboard | `horizontal_bar` | long names or rankings; sort, best on top; ratio metrics only, axis from 0 (Elo and other interval scales: dots + CI, `win_rate_elo`) |
 | Diverging bar | `diverging_bar` | signed difference from a reference (50 % win rate, baseline); bars grow from the reference line, sign = colour |
-| Lollipop | `lollipop` | like a bar chart with less ink; works when the axis does not start at zero (state where it starts) |
+| Lollipop | `lollipop` | a bar with less ink, so the stem also needs a true zero; plot gains over a shared base (signed, zero line) when raw scores sit far from 0 |
 | Cleveland dot plot | `cleveland_dot` | two conditions per item; faint guide line per row, hollow vs filled markers |
 | Dumbbell | `dumbbell` | before/after per item; `pp.dumbbell` sorts by change |
 | Slope chart | `slope_chart` | rank change between two conditions; names + values at both ends, only ours coloured |
@@ -42,7 +42,7 @@ another venue change `pp.set_style(...)` and `pp.figsize(...)` only.
 | Beeswarm | `beeswarm` | small/medium n, no overlap: `pp.beeswarm` |
 | Raincloud | `raincloud` | full picture: half violin + box + points, `pp.raincloud` |
 | Ridgeline | `ridgeline` | many ordered distributions (layers, time); sequential colours, overlap ≤ 60 % |
-| ECDF | `ecdf` | latency/error tails, comparing whole distributions; mark p95/p99 |
+| ECDF | `ecdf` | latency/error tails, comparing whole distributions; mark p95/p99; log axis gets several labelled ticks (20, 50, 100, …) |
 | Q-Q plot | `qq_plot` | check normality of residuals; `pp.qq_points` + y = x |
 | Error bar plot | `errorbar_plot` | mean + 95 % CI per method, no bar; `pp.bootstrap_ci` |
 
@@ -74,7 +74,7 @@ another venue change `pp.set_style(...)` and `pp.figsize(...)` only.
 | y = x scatter | `identity` | predicted vs true, calibration; `pp.identity_scatter`, equal axes, error metric on plot |
 | Regression | `regression` | trend with uncertainty: fitted line + bootstrap band, r and n on the plot |
 | Bubble | `bubble` | third variable as **area**; size legend required |
-| Pareto / trade-off | `pareto` | accuracy vs cost; `pp.pareto_front` dashed step, ours as a connected family, say which way is better |
+| Pareto / trade-off | `pareto` | accuracy vs cost; baselines' frontier as a dashed step (`pp.pareto_front`), ours as a connected family above it, say which way is better |
 | Labelled scatter | `labelled_scatter` | few named points: names beside dots, hand-tuned offsets |
 | Hexbin | `hexbin` | > 5k points; log counts with a colour bar |
 | 2D density contour | `density_contour` | compare two point clouds without overplotting; 3–4 levels |
@@ -101,7 +101,7 @@ another venue change `pp.set_style(...)` and `pp.figsize(...)` only.
 | PCA | `pca` | explained variance in the axis labels |
 | Loss landscape 2D | `loss_landscape` | filled contours + thin white isolines, optimum starred |
 | Loss landscape 3D | `loss_surface_3d` | only for a teaser; keep the 2D version for reading values |
-| Parallel coordinates | `parallel_coords` | hyperparameter sweeps: highlight top runs, grey the rest, min/max on each axis |
+| Parallel coordinates | `parallel_coords` | hyperparameter sweeps: highlight top runs, grey the rest; axes span the search space with round end labels ($10^{-5}$, 2k), log2 for batch size |
 | Radar | `radar` | ≤ 6 axes, ≤ 3 models; prefer grouped bars or a dot plot when values must be compared |
 
 ## 8. Model evaluation — `s08_evaluation.py`
@@ -172,7 +172,7 @@ another venue change `pp.set_style(...)` and `pp.figsize(...)` only.
 ## 14. Field-specific — `s14_science.py`
 | Chart | Recipe | When / rule |
 |---|---|---|
-| Forest plot | `forest` | log axis for ratios, square size = weight, pooled diamond, line at no effect |
+| Forest plot | `forest` | log axis for ratios, square size = weight, pooled diamond, line at no effect, estimate [95 % CI] printed per row |
 | Kaplan–Meier | `kaplan_meier` | `pp.kaplan_meier`; step + CI band + censoring ticks, n per arm |
 | Volcano | `volcano` | thresholds dashed, up red / down blue, label only top hits |
 | Manhattan | `manhattan` | alternate two tints by chromosome, genome-wide line at 5 × 10⁻⁸ |
@@ -180,10 +180,10 @@ another venue change `pp.set_style(...)` and `pp.figsize(...)` only.
 | Phase diagram | `phase_diagram` | regions named in place, white boundaries |
 | Spectrogram | `spectrogram` | dB colour bar, rasterized |
 | Polar | `polar` | angular histograms; north up, clockwise for compass data |
-| Ternary | `ternary` | three parts summing to 1, corners labelled, light grid |
+| Ternary | `ternary` | three parts summing to 1, corners labelled, light grid, tick labels on each edge |
 | Contour | `contour` | labelled isolines, log-spaced levels for wide ranges |
 | Quiver | `quiver` | unit arrows coloured by magnitude (length alone is hard to read) |
-| Choropleth | `choropleth` | needs geopandas + a shapefile; quantile classes, sequential map |
+| Choropleth | `choropleth` | tile grid (equal squares) needs no shapefile; quantile classes, sequential map, legend shows class edges; real boundaries: geopandas `gdf.plot(column=…, scheme="quantiles")` with the same classes |
 | Ratio panel (HEP) | `ratio_panel` | `pp.ratio_axes`: stacked predictions + data with √N errors, ratio strip with uncertainty band and line at 1 |
 
 ## 15. Layouts — `s15_layouts.py`

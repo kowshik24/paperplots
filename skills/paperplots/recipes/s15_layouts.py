@@ -21,6 +21,7 @@ def small_multiples(fig):
         ax.plot(STEPS, _curve(0.45 + 0.05 * k, k + 9), color=pp.FOCAL, lw=1.3)
         ax.set_title(task, loc="center")
         ax.set_xlabel("Tokens (B)")
+        ax.set_xticks([0, 5, 10])               # round ticks, not 2.5 / 7.5
     axes[0].set_ylabel("Accuracy (%)")
     axes[-1].text(10, 33, "Base", ha="right", color=pp.NEUTRAL,
                   fontsize=plt.rcParams["legend.fontsize"])
@@ -58,20 +59,22 @@ def inset_plot(fig):
     ax.set_ylim(25, 100)
     ins = pp.zoom_inset(ax, [0.5, 0.1, 0.45, 0.38], (7.5, 10), (84, 91))
     ins.tick_params(labelbottom=False)
+    ins.set_yticks([85, 88, 91])
     ins.plot(STEPS, y0, color=pp.NEUTRAL)
     ins.plot(STEPS, y1, color=pp.FOCAL)
 
 
 @recipe("Broken axis (lines only, never bars)")
 def broken_axis(fig):
-    top, bottom = pp.broken_axis(fig, (88, 96), (0, 12), ratio=1)
+    top, bottom = pp.broken_axis(fig, (90, 95), (0, 12), ratio=1)
+    bottom.set_yticks([0, 4, 8, 12])
     x = np.arange(1, 11)
     acc = 90 + 4 * (1 - np.exp(-x / 3))
     err = 9 * np.exp(-x / 4)
     for ax in (top, bottom):
         ax.plot(x, acc, "o-", color=pp.FOCAL, ms=3)
         ax.plot(x, err, "s--", color=pp.NEUTRAL, ms=3)
-    top.text(10, 89, "Accuracy", ha="right", va="bottom", color=pp.FOCAL,
+    top.text(10, 91.5, "Accuracy", ha="right", va="bottom", color=pp.FOCAL,
              fontsize=plt.rcParams["legend.fontsize"])
     bottom.text(10, 4, "Error rate", ha="right", va="bottom", color=pp.NEUTRAL,
                 fontsize=plt.rcParams["legend.fontsize"])

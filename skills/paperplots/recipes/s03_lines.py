@@ -10,8 +10,10 @@ STEPS = np.linspace(0, 50_000, 101)
 
 def _curve(final, speed, seed, n=1):
     rng = np.random.default_rng(seed)
-    base = final + 2.2 * np.exp(-STEPS / speed)
-    return base + rng.normal(0, 0.02, (n, len(STEPS)))
+    # seeds differ in where they settle and how fast, not only in step noise
+    off = rng.normal(0, 0.035, (n, 1))
+    sp = speed * (1 + rng.normal(0, 0.08, (n, 1)))
+    return final + off + 2.2 * np.exp(-STEPS / sp) + rng.normal(0, 0.012, (n, len(STEPS)))
 
 
 @recipe("Line plot")
@@ -41,10 +43,10 @@ def training_curve(fig):
 @recipe("Line + shaded band (mean ± std over seeds)")
 def line_band(fig):
     ax = fig.subplots()
-    for n, (f, sp), c in [("AdamW", (2.65, 9000), pp.NEUTRAL),
-                          ("Lion", (2.55, 8000), "#E69F00"),
-                          ("Ours", (2.35, 6000), pp.FOCAL)]:
-        runs = _curve(f, sp, hash(n) % 100, n=5)
+    for seed, (n, (f, sp), c) in enumerate([("AdamW", (2.65, 9000), pp.NEUTRAL),
+                                            ("Lion", (2.55, 8000), "#E69F00"),
+                                            ("Ours", (2.35, 6000), pp.FOCAL)]):
+        runs = _curve(f, sp, seed, n=5)
         pp.line_with_band(ax, STEPS, runs, n, c, band="std", focal=n == "Ours")
     pp.k_axis(ax, "x")
     ax.set_ylim(2.2, 4.2)

@@ -106,7 +106,7 @@ def prompt_box(fig):
 @recipe("Segmentation + detection overlay", width="full", aspect=0.36)
 def seg_det_overlay(fig):
     axes = fig.subplots(1, 3)
-    img, mask = scene(5, size=128)
+    img, mask = scene(2, size=128)       # an object that contrasts with the ground
     yy, xx = np.nonzero(mask)
     sky = np.zeros_like(mask)
     sky[:60] = True
