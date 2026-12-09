@@ -52,7 +52,7 @@ def _pdf_facts(pdf: Path) -> dict:
 
 
 def grade_one(ws: Path, case: dict) -> dict:
-    skills, turns, cost, final, error = [], None, None, "", True
+    skills, recipes, turns, cost, final, error = [], set(), None, None, "", True
     for line in (ws / "run.jsonl").read_text().splitlines():
         try:
             ev = json.loads(line)
@@ -62,6 +62,8 @@ def grade_one(ws: Path, case: dict) -> dict:
             for c in ev["message"].get("content", []):
                 if c.get("type") == "tool_use" and c["name"] == "Skill":
                     skills.append(c["input"].get("skill", ""))
+                if c.get("type") == "tool_use":
+                    recipes |= set(re.findall(r"recipes/(s\d\d_\w+)\.py", json.dumps(c["input"])))
         elif ev.get("type") == "result":
             turns, cost = ev.get("num_turns"), ev.get("total_cost_usd")
             final, error = ev.get("result", ""), ev.get("is_error", True)
@@ -72,11 +74,13 @@ def grade_one(ws: Path, case: dict) -> dict:
     width_ok = None if w is None else any(
         p["width_in"] and abs(p["width_in"] - w) / w <= 0.03 for p in pdfs)
     return {"case": case["id"], "variant": ws.name.split("__")[1],
-            "skills": skills, "used_paperplots": used,
+            "skills": skills, "used_paperplots": used, "recipes": sorted(recipes),
             # only meaningful when the plugin was loaded
             "trigger_ok": used == case["expect_skill"] if ws.name.endswith("__with") else None,
             "width_ok": width_ok, "type3": any(p["type3"] for p in pdfs),
             "latex_snippet": "\\includegraphics" in final,
+            "tables": [p.name for p in sorted(ws.rglob("*.tex"))
+                       if "paperplots" not in p.parts and "\\bottomrule" in p.read_text()],
             "pdfs": pdfs, "pngs": [str(p) for p in sorted(ws.rglob("*.png"))],
             "turns": turns, "cost_usd": round(cost or 0, 2), "error": error,
             "review": case["review"]}
@@ -104,13 +108,15 @@ def main():
             if (ws / "run.jsonl").exists():
                 grades.append(grade_one(ws, c))
     (a.out / "grades.json").write_text(json.dumps(grades, indent=2))
-    fmt = "{:22} {:8} {:9} {:8} {:6} {:6} {:6} {:>5} {:>6}"
-    print(fmt.format("case", "variant", "trigger", "width", "type3", "latex", "error", "turns", "cost"))
+    fmt = "{:22} {:8} {:9} {:8} {:6} {:6} {:6} {:>5} {:>6}  {}"
+    print(fmt.format("case", "variant", "trigger", "width", "type3", "latex", "error", "turns", "cost",
+                     "recipes read / tables"))
     for g in grades:
         trig = {True: "ok", False: "WRONG", None: "-"}[g["trigger_ok"]]
         print(fmt.format(g["case"], g["variant"], trig,
                          str(g["width_ok"]), str(g["type3"]), str(g["latex_snippet"]),
-                         str(g["error"]), str(g["turns"]), f"${g['cost_usd']}"))
+                         str(g["error"]), str(g["turns"]), f"${g['cost_usd']}",
+                         " ".join(g["recipes"] + g["tables"])))
 
 
 if __name__ == "__main__":

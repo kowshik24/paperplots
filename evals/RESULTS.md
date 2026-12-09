@@ -73,6 +73,46 @@ bracket is gone, aspect 0.72 (was 0.95 → 0.8). Statistics unchanged
 still adds "n = 12" under each group, a nice touch the skill did not.
 **Fixed** (one run; re-run 3× before treating as settled).
 
+## Batch 2: Nature ×3 and the chart catalog
+
+Run 2026-12-09, with the plugin only (the baseline for `nature-groups` is
+above; the four new cases test whether the catalog works end to end).
+The grader now also records which `recipes/sNN_*.py` files a run opened and
+which `.tex` files contain a booktabs table.
+
+| case | run | width | turns | cost | recipe / helper used |
+|---|---|---|---|---|---|
+| nature-groups | 1 | ✅ 3.5 in | 22 | $0.94 | library only |
+| nature-groups | 2 | ✅ 3.5 in | 19 | $0.84 | library only |
+| nature-groups | 3 | ✅ 3.5 in | 24 | $0.98 | library only |
+| raincloud-latency | 1 | ✅ 3.25 in | 19 | $0.64 | `pp.raincloud` |
+| km-agents | 1 | ✅ 3.25 in | 20 | $0.67 | `pp.kaplan_meier` |
+| ablation-table | 1 | n/a (table) | 13 | $0.60 | `s16_tables` recipe |
+| scaling-law | 1 | ✅ 5.5 in | 20 | $0.83 | `s04_scaling` recipe, `pp.power_law_fit` |
+
+All 7 used paperplots; no Type 3 fonts.
+
+**Nature, 3 runs: fix holds 3/3.** Every run zooms the y axis to the data
+(starts at 0.5; minimum is 0.6), no empty band except the bracket rows, same
+statistics (one-way ANOVA + Tukey; P values agree across runs except run 3,
+which used Welch + Games–Howell). Cost went back up from the single 13-turn
+run to 19–24 turns, so that run was on the cheap end of normal.
+Minor: run 3 labels the axis "Expression" without units.
+
+**New cases, visual review:**
+
+| case | verdict | notes |
+|---|---|---|
+| raincloud-latency | good | half violin + box + all 200 points; Ours' cache-hit/miss bimodality clearly visible; medians labelled; Ours emphasised; "lower is better" cue |
+| km-agents | good | Kaplan–Meier with 95 % bands (censoring handled); direct labels; median survival and log-rank (χ² = 17.4, p = 3.1e-5) in the reply and caption |
+| ablation-table | good | compiles (tectonic, `booktabs, amssymb, xcolor`); ✓ per component; mean ± std in small grey; true best bold, second underlined, so the full model is *not* bold on TriviaQA where removing CoT is better; caption says "on average" honestly |
+| scaling-law | good | log-log, fit solid over data and dashed beyond, extrapolated region shaded and labelled, prediction 0.941 with a 95 % interval (true law gives 0.944); minor: exponent shown to 4 significant figures |
+
+Two of four new cases never opened a recipe file because the library
+already had the helper (`pp.raincloud`, `pp.kaplan_meier`); the other two
+read the right section's recipe. The catalog works as a fallback, not a
+required step, which is the intended design.
+
 ## Open items
 
 - The plugin roughly doubles turns. Acceptable for publication figures,

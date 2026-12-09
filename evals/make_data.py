@@ -57,6 +57,60 @@ def expression(root: Path):
                 w.writerow([f"S{i:02d}", g, round(float(v), 3)])
 
 
+def latency(root: Path):
+    # Ours is bimodal (cache hit / miss): a plot that hides that shape fails.
+    rng = np.random.default_rng(5)
+    hit = rng.random(200) < 0.6
+    ours = np.where(hit, rng.lognormal(np.log(45), 0.18, 200), rng.lognormal(np.log(140), 0.22, 200))
+    rows = {"Ours": ours,
+            "Baseline-A": rng.lognormal(np.log(120), 0.30, 200),
+            "Baseline-B": rng.lognormal(np.log(95), 0.45, 200)}
+    with open(root / "results" / "latency.csv", "w", newline="") as f:
+        w = csv.writer(f)
+        w.writerow(["system", "request", "latency_ms"])
+        for s, v in rows.items():
+            for i, x in enumerate(v):
+                w.writerow([s, i, round(float(x), 2)])
+
+
+def survival(root: Path):
+    rng = np.random.default_rng(8)
+    with open(root / "results" / "episodes.csv", "w", newline="") as f:
+        w = csv.writer(f)
+        w.writerow(["agent", "steps", "failed"])
+        for a, scale in [("Ours", 420.0), ("Baseline", 210.0)]:
+            for x in rng.weibull(1.4, 60) * scale:
+                w.writerow([a, max(1, int(min(x, 500))), int(x < 500)])
+
+
+def ablation_runs(root: Path):
+    rng = np.random.default_rng(13)
+    configs = [(1, 1, 1), (0, 1, 1), (1, 0, 1), (1, 1, 0), (0, 0, 0)]
+    base = np.array([41.0, 33.0, 62.0])
+    gain = {"retrieval": np.array([6.1, 5.2, 4.0]), "reranker": np.array([1.8, 2.6, 0.9]),
+            "cot": np.array([0.7, 3.4, -0.4])}
+    with open(root / "results" / "ablation_runs.csv", "w", newline="") as f:
+        w = csv.writer(f)
+        w.writerow(["retrieval", "reranker", "cot", "seed", "NQ", "HotpotQA", "TriviaQA"])
+        for r, k, c in configs:
+            mu = base + r * gain["retrieval"] + k * gain["reranker"] + c * gain["cot"]
+            for s in range(3):
+                w.writerow([r, k, c, s] + [round(float(x), 2) for x in mu + rng.normal(0, 0.4, 3)])
+
+
+def scaling(root: Path):
+    rng = np.random.default_rng(21)
+    params = np.array([70e6, 160e6, 410e6, 1.0e9, 2.8e9, 6.9e9])
+    tokens = 20 * params
+    compute = 6 * params * tokens
+    loss = 12.0 * compute ** -0.048 * np.exp(rng.normal(0, 0.006, params.size))
+    with open(root / "results" / "scaling.csv", "w", newline="") as f:
+        w = csv.writer(f)
+        w.writerow(["params", "tokens", "compute_flops", "val_loss"])
+        for n, d, c, l in zip(params, tokens, compute, loss):
+            w.writerow([f"{n:.3g}", f"{d:.3g}", f"{c:.3g}", round(float(l), 4)])
+
+
 def make(name, root: Path):
     (root / "results").mkdir(parents=True, exist_ok=True)
     if name:

@@ -38,5 +38,37 @@
     "expect_skill": false,
     "width_in": null,
     "review": "should NOT use paperplots (diagram, not a data plot)"
+  },
+  {
+    "id": "raincloud-latency",
+    "prompt": "For my ICML paper, make a half-column raincloud plot of the per-request latency of our serving system (Ours) and two baselines from results/latency.csv (200 requests each). Save it in figures/.",
+    "data": "latency",
+    "expect_skill": true,
+    "width_in": 3.25,
+    "review": "half violin + box + raw points per system; Ours has a bimodal distribution (cache hit/miss) that must stay visible; latency axis log or zoomed to the data; Ours emphasised"
+  },
+  {
+    "id": "km-agents",
+    "prompt": "For my ICML paper, make a half-column figure showing how long each of our two agents survives before its first failure, from results/episodes.csv (columns: agent, steps, failed; failed=0 means the episode was censored at the step limit). Save it in figures/.",
+    "data": "survival",
+    "expect_skill": true,
+    "width_in": 3.25,
+    "review": "Kaplan-Meier (censoring handled, not a naive fraction); confidence bands; censor marks or a note; a log-rank test or median survival stated"
+  },
+  {
+    "id": "ablation-table",
+    "prompt": "Make a LaTeX ablation table for our ACL paper from results/ablation_runs.csv. Each configuration switches the retrieval, reranker and cot components on (1) or off (0), with scores on three tasks over 3 seeds. Save it as tables/ablation.tex.",
+    "data": "ablation_runs",
+    "expect_skill": true,
+    "width_in": null,
+    "review": "booktabs; check marks per component; mean +- std over seeds; best per column bold; compiles with the stated packages"
+  },
+  {
+    "id": "scaling-law",
+    "prompt": "Make a full-width figure for our NeurIPS paper of final validation loss vs training compute for our six model sizes in results/scaling.csv. Fit a power law and extrapolate it to 1e23 FLOPs. Save it in figures/.",
+    "data": "scaling",
+    "expect_skill": true,
+    "width_in": 5.5,
+    "review": "log-log axes; fitted law dashed with its formula; extrapolated range visually distinct from the fitted range; predicted loss at 1e23 marked; no false precision"
   }
 ]
