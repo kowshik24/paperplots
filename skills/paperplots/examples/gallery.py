@@ -216,6 +216,133 @@ def fig_ablation_pareto():
     return fig, 6.75
 
 
+# ---------------------------------------------------------------- 6
+def fig_preference_ranking():
+    """Head-to-head win/tie/loss + arena-style ranking with 95 % CIs."""
+    pp.set_style("icml")
+    fig, (a, b) = plt.subplots(1, 2, figsize=pp.figsize("icml", "full", aspect=0.34),
+                               gridspec_kw=dict(width_ratios=[1.1, 1]))
+    fig.get_layout_engine().set(wspace=0.08)
+    pp.win_tie_loss(a, ["vs. Model A", "vs. Model B", "vs. Model C", "vs. Model D"],
+                    win=[62, 55, 48, 41], tie=[21, 24, 27, 25], loss=[17, 21, 25, 34])
+    a.set_xlabel("Share of human judgements (%)")
+    a.set_title("Ours wins every head-to-head", pad=14)
+    a.legend(ncol=3, loc="lower left", bbox_to_anchor=(0, 1.0), borderaxespad=0.1,
+             handlelength=1.0)
+
+    names = ["Ours", "Model A", "Model B", "Model C", "Model D", "Model E",
+             "Model F", "Model G"]
+    score = np.array([1251, 1228, 1219, 1196, 1180, 1158, 1131, 1102])
+    half = np.array([11, 10, 12, 9, 13, 10, 14, 12])
+    pp.dot_ci(b, names, score, score - half, score + half, focal="Ours")
+    b.set_xlabel("Arena score (95% CI)")
+    b.set_title("Ours ranks first, clear of the next model")
+    pp.panel_letter(a, "a", dx=-0.36, dy=1.04)
+    pp.panel_letter(b, "b", dx=-0.3, dy=1.04)
+    return fig, 6.75
+
+
+# ---------------------------------------------------------------- 7
+def fig_scaling_efficiency():
+    """IsoFLOP curves with compute-optimal sizes + per-task gains."""
+    pp.set_style("neurips")
+    fig, (a, b) = plt.subplots(1, 2, figsize=pp.figsize("neurips", "full", aspect=0.42))
+    fig.get_layout_engine().set(wspace=0.06)
+    budgets = [1e18, 1e19, 1e20, 1e21]
+    N = np.logspace(7.3, 10.7, 60)
+    best, curves = [], []
+    for C, c in zip(budgets, pp.sequential(len(budgets), lo=0.5)):  # labels stay legible
+        D = C / (6 * N)                                   # tokens at fixed compute
+        L = 1.69 + 406.4 / N ** 0.34 + 410.7 / D ** 0.28  # synthetic scaling law
+        keep = L < 4.2
+        curves += a.plot(N[keep], L[keep], color=c, label=f"$10^{{{int(np.log10(C))}}}$")
+        i = np.argmin(L)
+        best.append((N[i], L[i]))
+    bx, by = np.array(best).T
+    a.plot(bx, by, color=pp.FOCAL, lw=0.9, ls=(0, (3, 2)), marker="o", ms=3.5,
+           zorder=3)
+    a.set_xscale("log")
+    pp.k_axis(a, "x")
+    a.set_xlabel("Parameters")
+    a.set_ylabel("Final loss")
+    a.set_title("Optimal size grows with compute")
+    a.set_ylim(2.2, 4.55)
+    a.set_yticks([2.5, 3.0, 3.5, 4.0])
+    curves[0].set_label(curves[0].get_label() + " FLOPs")   # unit once
+
+    tasks = ["ARC-C", "BoolQ", "GSM8K", "HellaSwag", "HumanEval", "MATH",
+             "MMLU", "PIQA", "TriviaQA", "WinoGrande"]
+    delta = [2.1, 0.4, 6.8, -0.3, 4.9, 5.6, 1.7, 0.9, -1.2, 1.1]
+    pp.delta_bars(b, tasks, delta)
+    b.set_xlabel("Δ accuracy vs. baseline (pts)")
+    b.set_title("Gains on 8 of 10 tasks")
+    pp.panel_letter(a, "a", dx=-0.22, dy=1.03)
+    pp.panel_letter(b, "b", dx=-0.42, dy=1.03)
+    pp.label_line_ends(a, curves)                         # last: needs final layout
+    return fig, 5.5
+
+
+# ---------------------------------------------------------------- 8
+def fig_calibration_distributions():
+    """Reliability diagrams (baseline vs ours) + raincloud with significance."""
+    pp.set_style("neurips")
+    fig, axes = plt.subplots(1, 3, figsize=pp.figsize("neurips", "full", aspect=0.38),
+                             gridspec_kw=dict(width_ratios=[1, 1, 1.25]))
+    fig.get_layout_engine().set(wspace=0.05)
+    conf = np.clip(rng.beta(5, 1.6, 4000), 0.02, 0.999)
+    for ax, shift, name in [(axes[0], 0.14, "Baseline: overconfident"),
+                            (axes[1], 0.02, "Ours: calibrated")]:
+        correct = rng.uniform(0, 1, conf.size) < np.clip(conf - shift * conf, 0, 1)
+        pp.reliability_diagram(ax, conf, correct)
+        ax.set_xlabel("Confidence")
+        ax.set_title(name)
+    axes[0].set_ylabel("Accuracy")
+    axes[1].tick_params(labelleft=False)
+    fig.legend(handles=axes[0].get_legend_handles_labels()[0],
+               loc="outside upper center", ncol=3)
+
+    groups = ["SFT", "DPO", "Ours"]
+    data = [rng.normal(m, 0.9, 120) for m in (0.2, 0.7, 1.25)]
+    c = axes[2]
+    pp.raincloud(c, data, groups, focal="Ours")
+    c.set_ylim(-2.5, 4.6)
+    pp.sig_bracket(c, 1, 2, 3.9, "p < 0.001")
+    c.set_ylabel("Reward-model score")
+    c.set_title("Higher reward per prompt")
+    for ax, l in zip(axes, "abc"):
+        pp.panel_letter(ax, l, dx=-0.3, dy=1.03)
+    return fig, 5.5
+
+
+# ---------------------------------------------------------------- 9
+def fig_before_after():
+    """Dumbbell of per-language change + ECDF of per-problem scores."""
+    pp.set_style("icml")
+    fig, (a, b) = plt.subplots(1, 2, figsize=pp.figsize("icml", "full", aspect=0.34))
+    fig.get_layout_engine().set(wspace=0.08)
+    langs = ["English", "German", "French", "Hindi", "Swahili", "Bengali",
+             "Yoruba", "Japanese"]
+    before = np.array([82.1, 76.4, 77.0, 58.3, 41.2, 49.8, 33.5, 70.2])
+    after = np.array([83.0, 78.9, 79.1, 69.5, 60.4, 64.1, 55.0, 74.8])
+    pp.dumbbell(a, langs, before, after, labels=("Base", "Fine-tuned"))
+    a.set_xlabel("Accuracy (%)")
+    a.set_title("Biggest gains on low-resource languages")
+    a.legend(loc="upper right", handletextpad=0.2)
+
+    base = np.clip(rng.beta(2.0, 2.6, 800), 0, 1) * 100
+    ours = np.clip(rng.beta(2.8, 2.0, 800), 0, 1) * 100
+    b.ecdf(base, color="#9A9A9A", label="Baseline")
+    b.ecdf(ours, color=pp.FOCAL, lw=1.6, label="Ours")
+    b.set_xlabel("Per-problem score (%)")
+    b.set_ylabel("Fraction of problems ≤ score")
+    b.set_title("Ours shifts the whole distribution right")
+    b.legend(loc="upper left")
+    b.set_xlim(0, 100)
+    pp.panel_letter(a, "a", dx=-0.4, dy=1.04)
+    pp.panel_letter(b, "b", dx=-0.22, dy=1.04)
+    return fig, 6.75
+
+
 # ---------------------------------------------------------------- table
 def table_tex():
     rows = ["Model A", "Model B", "Model C", "Model D", "Ours"]
@@ -238,7 +365,11 @@ FIGURES = {"fig1_benchmark_bars": fig_benchmark,
            "fig2_win_rate_vs_human": fig_vs_human,
            "fig3_training_curves": fig_training,
            "fig4_conservation_grid": fig_conservation,
-           "fig5_ablation_pareto": fig_ablation_pareto}
+           "fig5_ablation_pareto": fig_ablation_pareto,
+           "fig6_preference_ranking": fig_preference_ranking,
+           "fig7_scaling_efficiency": fig_scaling_efficiency,
+           "fig8_calibration_distributions": fig_calibration_distributions,
+           "fig9_before_after": fig_before_after}
 
 if __name__ == "__main__":
     OUT.mkdir(exist_ok=True)

@@ -222,6 +222,41 @@ def desaturate(color, amount: float = 0.6):
     return colorsys.hls_to_rgb(h, min(1, l + (1 - l) * 0.35), s * (1 - amount))
 
 
+def sequential(n: int, cmap: str = "Blues", lo: float = 0.35, hi: float = 0.95):
+    """n colours from light to dark: for ordered series such as compute
+    budgets or model sizes (small = light, large = dark)."""
+    return [plt.get_cmap(cmap)(t) for t in np.linspace(lo, hi, n)]
+
+
+def bootstrap_ci(x, n: int = 10_000, alpha: float = 0.05, stat=np.mean,
+                 seed: int = 0):
+    """Percentile bootstrap (1 - alpha) CI of stat(x), resampling items
+    (e.g. per-question correctness 0/1 on a benchmark). Returns (lo, hi)."""
+    x = np.asarray(x, dtype=float)
+    rng = np.random.default_rng(seed)
+    s = np.concatenate([stat(x[rng.integers(0, len(x), (min(1000, n - i), len(x)))], axis=1)
+                        for i in range(0, n, 1000)])   # chunks bound memory
+    lo, hi = np.quantile(s, [alpha / 2, 1 - alpha / 2])
+    return float(lo), float(hi)
+
+
+def _ink(color):
+    """Text colour that reads on a fill: white on dark, near-black on light."""
+    r, g, b = mcolors.to_rgb(color)
+    return "white" if 0.2126 * r + 0.7152 * g + 0.0722 * b < 0.45 else TEXT
+
+
+def _category_axis(ax, y, names, axis="y"):
+    """Category names as tick labels with no ticks and no spine."""
+    if axis == "y":
+        ax.set_yticks(y, names)
+        ax.spines["left"].set_visible(False)
+    else:
+        ax.set_xticks(y, names)
+        ax.spines["bottom"].set_visible(False)
+    ax.tick_params(axis=axis, length=0)
+
+
 def human_format(x, _pos=None):
     """1200 -> 1.2k, 3e6 -> 3M, 4.2e9 -> 4.2B."""
     for div, suf in ((1e12, "T"), (1e9, "B"), (1e6, "M"), (1e3, "k")):
@@ -615,6 +650,179 @@ def pareto_front(x, y, minimize_x: bool = True, maximize_y: bool = True):
             front.append(i)
             best = v
     return front
+
+
+def win_tie_loss(ax, opponents: Sequence[str], win, tie, loss,
+                 colors=(FOCAL, "#D9D9D9", "#E8A48C"),
+                 labels=("Win", "Tie", "Loss"), min_label: float = 8):
+    """Head-to-head results as 100 % stacked horizontal bars, one row per
+    opponent, first opponent on top. win/tie/loss in percent. Segments of at
+    least min_label % get their value written inside."""
+    y = np.arange(len(opponents))[::-1]
+    left = np.zeros(len(opponents))
+    fs = mpl.rcParams["xtick.labelsize"]
+    for vals, c, lab in zip((win, tie, loss), colors, labels):
+        vals = np.asarray(vals, dtype=float)
+        ax.barh(y, vals, left=left, height=0.62, color=c, label=lab,
+                edgecolor="white", linewidth=0.6, zorder=2)
+        for yi, l, v in zip(y, left, vals):
+            if v >= min_label:
+                ax.text(l + v / 2, yi, f"{v:.0f}%", ha="center", va="center",
+                        fontsize=fs, color=_ink(c))
+        left += vals
+    _category_axis(ax, y[::-1], list(opponents)[::-1])
+    ax.set_xlim(0, 100)
+    ax.set_xticks([0, 25, 50, 75, 100])
+
+
+def dot_ci(ax, names: Sequence[str], mean, lo, hi, focal=None,
+           higher_better: bool = True, sort: bool = True,
+           ref: Optional[float] = None, color: str = "#555555"):
+    """Ranking or forest plot: a dot at each estimate with a horizontal
+    whisker for its interval, best on top.
+
+    focal : name (or list of names) drawn in FOCAL with a bold label.
+    ref   : vertical reference line, e.g. 0 for differences, 1 for ratios.
+    Use instead of bars when zero is not meaningful or intervals matter.
+    """
+    mean, lo, hi = (np.asarray(a, dtype=float) for a in (mean, lo, hi))
+    focal = {focal} if isinstance(focal, str) else set(focal or ())
+    order = np.argsort(mean if higher_better else -mean) if sort else \
+        np.arange(len(names))[::-1]
+    if ref is not None:
+        ax.axvline(ref, color=NEUTRAL, lw=0.8, ls=(0, (3, 2)), zorder=1)
+    for yi, i in enumerate(order):
+        c = FOCAL if names[i] in focal else color
+        ax.plot([lo[i], hi[i]], [yi, yi], color=c, lw=1.0, zorder=2,
+                solid_capstyle="butt")
+        ax.plot(mean[i], yi, "o", color=c, ms=4, zorder=3)
+    _category_axis(ax, np.arange(len(order)), [names[i] for i in order])
+    for t in ax.get_yticklabels():
+        if t.get_text() in focal:
+            t.set_color(FOCAL)
+            t.set_fontweight("bold")
+    ax.set_ylim(-0.6, len(order) - 0.4)
+    ax.grid(axis="x", color=GRID, lw=0.5)
+
+
+def delta_bars(ax, names: Sequence[str], delta, pos_color=FOCAL,
+               neg_color="#B9B9B9", value_fmt: str = "{:+.1f}",
+               sort: bool = True):
+    """Per-task change vs a baseline as horizontal bars, largest gain on
+    top: gains in pos_color, losses in neg_color, a zero line, and the value
+    at each bar's end."""
+    delta = np.asarray(delta, dtype=float)
+    order = np.argsort(delta) if sort else np.arange(len(names))[::-1]
+    d = delta[order]
+    y = np.arange(len(d))
+    ax.barh(y, d, height=0.68, zorder=2,
+            color=[pos_color if v >= 0 else neg_color for v in d])
+    ax.axvline(0, color="#333333", lw=0.6, zorder=3)
+    fs = mpl.rcParams["xtick.labelsize"]
+    for yi, v in zip(y, d):
+        ax.annotate(value_fmt.format(v).replace("-", "\u2212"), (v, yi),  # true minus
+                    xytext=(2 if v >= 0 else -2, 0),
+                    textcoords="offset points", ha="left" if v >= 0 else "right",
+                    va="center", fontsize=fs)
+    _category_axis(ax, y, [names[i] for i in order])
+    ax.margins(x=0.14)
+
+
+def dumbbell(ax, names: Sequence[str], before, after,
+             labels=("Before", "After"), colors=("#B9B9B9", FOCAL),
+             sort: bool = True):
+    """Paired change per item: a grey dot (before) joined to a coloured dot
+    (after), sorted so the largest change is on top."""
+    before, after = np.asarray(before, dtype=float), np.asarray(after, dtype=float)
+    order = np.argsort(after - before) if sort else np.arange(len(names))[::-1]
+    y = np.arange(len(order))
+    ax.hlines(y, before[order], after[order], color="#CFCFCF", lw=1.6, zorder=1)
+    ax.scatter(before[order], y, s=18, color=colors[0], lw=0, zorder=2,
+               label=labels[0])
+    ax.scatter(after[order], y, s=18, color=colors[1], lw=0, zorder=3,
+               label=labels[1])
+    _category_axis(ax, y, [names[i] for i in order])
+    ax.set_ylim(-0.6, len(order) - 0.4)
+    ax.grid(axis="x", color=GRID, lw=0.5)
+
+
+def reliability_diagram(ax, confidence, correct, n_bins: int = 10,
+                        color=FOCAL, show_gap: bool = True) -> float:
+    """Calibration plot: accuracy per confidence bin as bars against the
+    y = x diagonal, the gap to it hatched, and ECE in the corner. Square
+    axes. Returns the expected calibration error (fraction, not %)."""
+    conf = np.asarray(confidence, dtype=float)
+    corr = np.asarray(correct, dtype=float)
+    b = np.minimum((conf * n_bins).astype(int), n_bins - 1)
+    counts = np.bincount(b, minlength=n_bins)
+    has = counts > 0
+    acc = np.bincount(b, corr, n_bins)[has] / counts[has]
+    avg = np.bincount(b, conf, n_bins)[has] / counts[has]
+    ece = float(np.sum(counts[has] / conf.size * np.abs(acc - avg)))
+    w = 1 / n_bins
+    x = (np.arange(n_bins)[has] + 0.5) * w
+    ax.bar(x, acc, width=w * 0.92, color=color, label="Accuracy", zorder=2)
+    if show_gap:
+        ax.bar(x, avg - acc, bottom=acc, width=w * 0.92, color="none",
+               edgecolor="#B04A3F", hatch="////", lw=0.6, label="Gap", zorder=2.5)
+    ax.plot([0, 1], [0, 1], color=NEUTRAL, lw=0.8, ls=(0, (3, 2)), zorder=3,
+            label="Perfect calibration")
+    ax.set_xlim(0, 1)
+    ax.set_ylim(0, 1)
+    ax.set_aspect("equal")
+    ax.text(0.04, 0.96, f"ECE = {100 * ece:.1f}%", transform=ax.transAxes,
+            ha="left", va="top", fontsize=mpl.rcParams["legend.fontsize"])
+    return ece
+
+
+def raincloud(ax, data: Sequence, labels: Sequence[str], colors=None,
+              focal: Optional[str] = None, jitter: float = 0.07,
+              point_size: float = 3, seed: int = 0):
+    """Distribution per group: half violin (shape), a narrow box (median and
+    IQR, no whiskers) and every raw point jittered beside it. Prefer it to a
+    bare box or bar with error bars whenever the points can be shown."""
+    rng = np.random.default_rng(seed)
+    if colors is None:
+        colors = [FOCAL if l == focal else "#8C8C8C" for l in labels] if focal \
+            else OKABE_ITO[:len(labels)]
+    for i, (d, c) in enumerate(zip(data, colors)):
+        d = np.asarray(d, dtype=float)
+        body = ax.violinplot([d], positions=[i], widths=0.7,
+                             showextrema=False)["bodies"][0]
+        v = body.get_paths()[0].vertices
+        v[:, 0] = np.minimum(v[:, 0], i)           # keep the left half
+        body.set_facecolor(c)
+        body.set_edgecolor("none")
+        body.set_alpha(0.35)
+        q1, med, q3 = np.percentile(d, [25, 50, 75])
+        ax.add_patch(mpatches.Rectangle((i - 0.03, q1), 0.06, q3 - q1,
+                                        facecolor="white", edgecolor="#333333",
+                                        lw=0.6, zorder=3))
+        ax.plot([i - 0.03, i + 0.03], [med, med], color="#333333", lw=1.0,
+                zorder=4)
+        ax.scatter(i + 0.15 + rng.uniform(-jitter, jitter, d.size), d,
+                   s=point_size, color=c, alpha=0.6, lw=0, zorder=2,
+                   rasterized=d.size > 500)
+    _category_axis(ax, np.arange(len(labels)), labels, axis="x")
+    ax.spines["bottom"].set_visible(True)
+    ax.set_xlim(-0.55, len(labels) - 0.45)
+    for t in ax.get_xticklabels():
+        if t.get_text() == focal:
+            t.set_fontweight("bold")
+
+
+def sig_bracket(ax, x1: float, x2: float, y: float, text: str,
+                h: Optional[float] = None, color=TEXT):
+    """Bracket from group x1 to x2 at height y with a label above it, such
+    as "p < 0.01" or "n.s.". Name the test in the caption.
+    h : height of the bracket's legs in data units (default 2 % of y-range)."""
+    lo, hi = ax.get_ylim()
+    h = h or 0.02 * (hi - lo)
+    ax.plot([x1, x1, x2, x2], [y, y + h, y + h, y], color=color, lw=0.7,
+            zorder=4)
+    ax.annotate(text, ((x1 + x2) / 2, y + h), xytext=(0, 1),
+                textcoords="offset points", ha="center", va="bottom",
+                fontsize=mpl.rcParams["legend.fontsize"], color=color)
 
 
 # --------------------------------------------------------------------------
